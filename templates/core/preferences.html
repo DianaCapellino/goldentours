@@ -1,0 +1,392 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Preferences – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Preferences</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+</div>
+
+<div class="prefs-grid">
+
+  <!-- ── Departments ── -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Departments</span>
+    </div>
+    <div class="card-body">
+      {% for dept in departments %}
+      <div class="pref-row">
+        {% if edit_dept.pk == dept.pk %}
+        <form method="post" action="{% url 'core:department_edit' agency_slug=agency.slug dept_id=dept.pk %}" class="pref-edit-form">
+          {% csrf_token %}
+          <input type="text" name="name" value="{{ dept.name }}" class="pref-input" autofocus>
+          <button type="submit" class="btn-primary-sm btn-xs">Save</button>
+          <a href="{% url 'core:preferences' agency_slug=agency.slug %}" class="action-link js-cancel">Cancel</a>
+        </form>
+        {% else %}
+        <span class="pref-name">{{ dept.name }}</span>
+        <div class="pref-actions">
+          <a href="{% url 'core:department_edit' agency_slug=agency.slug dept_id=dept.pk %}" class="btn-action btn-action-edit">
+            <i class="fa-regular fa-pen-to-square"></i> Edit
+          </a>
+          <form method="post" action="{% url 'core:department_delete' agency_slug=agency.slug dept_id=dept.pk %}">
+            {% csrf_token %}
+            <button type="button" class="btn-action btn-action-delete"
+                    onclick="showDeleteModal(event, this, '{{ dept.name }}')">
+              <i class="fa-regular fa-trash-can"></i> Delete
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div class="empty-state">No departments yet.</div>
+      {% endfor %}
+
+      <form method="post" action="{% url 'core:department_create' agency_slug=agency.slug %}" class="pref-add-form">
+        {% csrf_token %}
+        <input type="text" name="name" placeholder="New department…" class="pref-input" required>
+        <button type="submit" class="btn-primary-sm btn-xs">Add</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Client categories ── -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Client categories</span>
+    </div>
+    <div class="card-body">
+      {% for cat in categories %}
+      <div class="pref-row">
+        {% if edit_cat.pk == cat.pk %}
+        <form method="post" action="{% url 'core:category_edit' agency_slug=agency.slug cat_id=cat.pk %}" class="pref-edit-form">
+          {% csrf_token %}
+          <input type="text" name="code" value="{{ cat.code }}" class="pref-input pref-input-code" autofocus>
+          <input type="text" name="name" value="{{ cat.name }}" class="pref-input">
+          <button type="submit" class="btn-primary-sm btn-xs">Save</button>
+          <a href="{% url 'core:preferences' agency_slug=agency.slug %}" class="action-link js-cancel">Cancel</a>
+        </form>
+        {% else %}
+        <span class="pref-badge">{{ cat.code }}</span>
+        <span class="pref-name">{{ cat.name }}</span>
+        <div class="pref-actions">
+          <a href="{% url 'core:category_edit' agency_slug=agency.slug cat_id=cat.pk %}" class="btn-action btn-action-edit">
+            <i class="fa-regular fa-pen-to-square"></i> Edit
+          </a>
+          <form method="post" action="{% url 'core:category_delete' agency_slug=agency.slug cat_id=cat.pk %}">
+            {% csrf_token %}
+            <button type="button" class="btn-action btn-action-delete"
+                    onclick="showDeleteModal(event, this, '{{ cat.name }}')">
+              <i class="fa-regular fa-trash-can"></i> Delete
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div class="empty-state">No categories yet.</div>
+      {% endfor %}
+
+      <form method="post" action="{% url 'core:category_create' agency_slug=agency.slug %}" class="pref-add-form">
+        {% csrf_token %}
+        <input type="text" name="code" placeholder="Code" class="pref-input pref-input-code" required>
+        <input type="text" name="name" placeholder="New category…" class="pref-input" required>
+        <button type="submit" class="btn-primary-sm btn-xs">Add</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Supplier custom fields ── -->
+  <div class="card prefs-card-full">
+    <div class="card-header">
+      <span class="card-title">Supplier custom fields</span>
+    </div>
+    <div class="card-body">
+      {% for fd in supplier_field_defs %}
+      <div class="pref-row pref-field-row">
+        {% if edit_supplier_field.pk == fd.pk %}
+        <form method="post" action="{% url 'core:supplier_field_edit' agency_slug=agency.slug field_id=fd.pk %}" class="pref-field-edit-form">
+          {% csrf_token %}
+          <div class="pref-field-edit-grid">
+            <div class="form-group">
+              <label>Name</label>
+              <input type="text" name="name" value="{{ fd.name }}" class="pref-input" autofocus required>
+            </div>
+            <div class="form-group">
+              <label>Type</label>
+              <select name="field_type" class="pref-input" onchange="toggleOptions(this)">
+                <option value="text" {% if fd.field_type == 'text' %}selected{% endif %}>Free text</option>
+                <option value="select" {% if fd.field_type == 'select' %}selected{% endif %}>Single choice</option>
+                <option value="multiselect" {% if fd.field_type == 'multiselect' %}selected{% endif %}>Multiple choice</option>
+              </select>
+            </div>
+            <label class="check-label" style="align-self:end;margin-bottom:12px">
+              <input type="checkbox" name="required" {% if fd.required %}checked{% endif %}> Required
+            </label>
+          </div>
+          <div class="form-group pref-options-wrap {% if fd.field_type == 'text' %}pref-options-hidden{% endif %}">
+            <label>Options <span class="hint">(one per line)</span></label>
+            <textarea name="options" class="pref-textarea" rows="4">{{ fd.options }}</textarea>
+          </div>
+          <div class="pref-field-edit-actions">
+            <button type="submit" class="btn-primary-sm btn-xs">Save</button>
+            <a href="{% url 'core:preferences' agency_slug=agency.slug %}" class="action-link js-cancel">Cancel</a>
+          </div>
+        </form>
+        {% else %}
+        <div class="pref-field-info">
+          <span class="pref-name">{{ fd.name }}</span>
+          <span class="pref-type-badge pref-type-{{ fd.field_type }}">{{ fd.get_field_type_display }}</span>
+          {% if fd.required %}<span class="pref-type-badge pref-type-required">Required</span>{% endif %}
+          {% if fd.field_type != 'text' %}<span class="pref-opts-count">{{ fd.get_options|length }} options</span>{% endif %}
+        </div>
+        <div class="pref-actions">
+          <a href="{% url 'core:supplier_field_edit' agency_slug=agency.slug field_id=fd.pk %}" class="btn-action btn-action-edit">
+            <i class="fa-regular fa-pen-to-square"></i> Edit
+          </a>
+          <form method="post" action="{% url 'core:supplier_field_delete' agency_slug=agency.slug field_id=fd.pk %}">
+            {% csrf_token %}
+            <button type="button" class="btn-action btn-action-delete"
+                    onclick="showDeleteModal(event, this, '{{ fd.name }}')">
+              <i class="fa-regular fa-trash-can"></i> Delete
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div class="empty-state">No custom fields yet.</div>
+      {% endfor %}
+
+      <form method="post" action="{% url 'core:supplier_field_create' agency_slug=agency.slug %}" class="pref-field-add-form">
+        {% csrf_token %}
+        <div class="pref-field-add-row">
+          <input type="text" name="name" placeholder="Field name…" class="pref-input" required>
+          <select name="field_type" class="pref-input" id="add-supplier-type-select" onchange="toggleSupplierAddOptions(this)">
+            <option value="text">Free text</option>
+            <option value="select">Single choice</option>
+            <option value="multiselect">Multiple choice</option>
+          </select>
+          <label class="check-label"><input type="checkbox" name="required"> Required</label>
+          <button type="submit" class="btn-primary-sm btn-xs">Add</button>
+        </div>
+        <div class="form-group pref-options-wrap pref-options-hidden" id="add-supplier-options-wrap">
+          <label>Options <span class="hint">(one per line)</span></label>
+          <textarea name="options" class="pref-textarea" rows="3"></textarea>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Client custom fields ── -->
+  <div class="card prefs-card-full">
+    <div class="card-header">
+      <span class="card-title">Client custom fields</span>
+    </div>
+    <div class="card-body">
+      {% for fd in client_field_defs %}
+      <div class="pref-row pref-field-row">
+        {% if edit_field.pk == fd.pk %}
+        <form method="post" action="{% url 'core:client_field_edit' agency_slug=agency.slug field_id=fd.pk %}" class="pref-field-edit-form">
+          {% csrf_token %}
+          <div class="pref-field-edit-grid">
+            <div class="form-group">
+              <label>Name</label>
+              <input type="text" name="name" value="{{ fd.name }}" class="pref-input" autofocus required>
+            </div>
+            <div class="form-group">
+              <label>Type</label>
+              <select name="field_type" class="pref-input" onchange="toggleOptions(this)">
+                <option value="text" {% if fd.field_type == 'text' %}selected{% endif %}>Free text</option>
+                <option value="select" {% if fd.field_type == 'select' %}selected{% endif %}>Single choice</option>
+                <option value="multiselect" {% if fd.field_type == 'multiselect' %}selected{% endif %}>Multiple choice</option>
+              </select>
+            </div>
+            <label class="check-label" style="align-self:end;margin-bottom:12px">
+              <input type="checkbox" name="required" {% if fd.required %}checked{% endif %}> Required
+            </label>
+          </div>
+          <div class="form-group pref-options-wrap {% if fd.field_type == 'text' %}pref-options-hidden{% endif %}">
+            <label>Options <span class="hint">(one per line)</span></label>
+            <textarea name="options" class="pref-textarea" rows="4">{{ fd.options }}</textarea>
+          </div>
+          <div class="pref-field-edit-actions">
+            <button type="submit" class="btn-primary-sm btn-xs">Save</button>
+            <a href="{% url 'core:preferences' agency_slug=agency.slug %}" class="action-link js-cancel">Cancel</a>
+          </div>
+        </form>
+        {% else %}
+        <div class="pref-field-info">
+          <span class="pref-name">{{ fd.name }}</span>
+          <span class="pref-type-badge pref-type-{{ fd.field_type }}">{{ fd.get_field_type_display }}</span>
+          {% if fd.required %}<span class="pref-type-badge pref-type-required">Required</span>{% endif %}
+          {% if fd.field_type != 'text' %}<span class="pref-opts-count">{{ fd.get_options|length }} options</span>{% endif %}
+        </div>
+        <div class="pref-actions">
+          <a href="{% url 'core:client_field_edit' agency_slug=agency.slug field_id=fd.pk %}" class="btn-action btn-action-edit">
+            <i class="fa-regular fa-pen-to-square"></i> Edit
+          </a>
+          <form method="post" action="{% url 'core:client_field_delete' agency_slug=agency.slug field_id=fd.pk %}">
+            {% csrf_token %}
+            <button type="button" class="btn-action btn-action-delete"
+                    onclick="showDeleteModal(event, this, '{{ fd.name }}')">
+              <i class="fa-regular fa-trash-can"></i> Delete
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div class="empty-state">No custom fields yet.</div>
+      {% endfor %}
+
+      <form method="post" action="{% url 'core:client_field_create' agency_slug=agency.slug %}" class="pref-field-add-form">
+        {% csrf_token %}
+        <div class="pref-field-add-row">
+          <input type="text" name="name" placeholder="Field name…" class="pref-input" required>
+          <select name="field_type" class="pref-input" id="add-type-select" onchange="toggleAddOptions(this)">
+            <option value="text">Free text</option>
+            <option value="select">Single choice</option>
+            <option value="multiselect">Multiple choice</option>
+          </select>
+          <label class="check-label"><input type="checkbox" name="required"> Required</label>
+          <button type="submit" class="btn-primary-sm btn-xs">Add</button>
+        </div>
+        <div class="form-group pref-options-wrap pref-options-hidden" id="add-options-wrap">
+          <label>Options <span class="hint">(one per line)</span></label>
+          <textarea name="options" class="pref-textarea" rows="3"></textarea>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Product custom fields ── -->
+  <div class="card prefs-card-full">
+    <div class="card-header">
+      <span class="card-title">Product custom fields</span>
+    </div>
+    <div class="card-body">
+      {% for fd in product_field_defs %}
+      <div class="pref-row pref-field-row">
+        {% if edit_product_field.pk == fd.pk %}
+        <form method="post" action="{% url 'core:product_field_edit' agency_slug=agency.slug field_id=fd.pk %}" class="pref-field-edit-form">
+          {% csrf_token %}
+          <div class="pref-field-edit-grid">
+            <div class="form-group">
+              <label>Name</label>
+              <input type="text" name="name" value="{{ fd.name }}" class="pref-input" autofocus required>
+            </div>
+            <div class="form-group">
+              <label>Type</label>
+              <select name="field_type" class="pref-input" onchange="toggleOptions(this)">
+                <option value="text" {% if fd.field_type == 'text' %}selected{% endif %}>Free text</option>
+                <option value="select" {% if fd.field_type == 'select' %}selected{% endif %}>Single choice</option>
+                <option value="multiselect" {% if fd.field_type == 'multiselect' %}selected{% endif %}>Multiple choice</option>
+              </select>
+            </div>
+            <label class="check-label" style="align-self:end;margin-bottom:12px">
+              <input type="checkbox" name="required" {% if fd.required %}checked{% endif %}> Required
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Applies to <span class="hint">(leave empty for all types)</span></label>
+            <div class="dept-check-group" style="margin-top:6px">
+              {% for val, label in product_types_choices %}
+              <label class="dept-check-label">
+                <input type="checkbox" name="applies_to" value="{{ val }}"
+                  {% if val in fd.get_applies_to %}checked{% endif %}>
+                <span class="dept-check-pill">{{ label }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="form-group pref-options-wrap {% if fd.field_type == 'text' %}pref-options-hidden{% endif %}">
+            <label>Options <span class="hint">(one per line)</span></label>
+            <textarea name="options" class="pref-textarea" rows="4">{{ fd.options }}</textarea>
+          </div>
+          <div class="pref-field-edit-actions">
+            <button type="submit" class="btn-primary-sm btn-xs">Save</button>
+            <a href="{% url 'core:preferences' agency_slug=agency.slug %}" class="action-link js-cancel">Cancel</a>
+          </div>
+        </form>
+        {% else %}
+        <div class="pref-field-info">
+          <span class="pref-name">{{ fd.name }}</span>
+          <span class="pref-type-badge pref-type-{{ fd.field_type }}">{{ fd.get_field_type_display }}</span>
+          {% if fd.required %}<span class="pref-type-badge pref-type-required">Required</span>{% endif %}
+          {% if fd.field_type != 'text' %}<span class="pref-opts-count">{{ fd.get_options|length }} options</span>{% endif %}
+          {% for t in fd.get_applies_to %}<span class="pref-type-badge pref-type-applies">{{ t }}</span>{% endfor %}
+          {% if not fd.get_applies_to %}<span class="pref-opts-count">all types</span>{% endif %}
+        </div>
+        <div class="pref-actions">
+          <a href="{% url 'core:product_field_edit' agency_slug=agency.slug field_id=fd.pk %}" class="btn-action btn-action-edit">
+            <i class="fa-regular fa-pen-to-square"></i> Edit
+          </a>
+          <form method="post" action="{% url 'core:product_field_delete' agency_slug=agency.slug field_id=fd.pk %}">
+            {% csrf_token %}
+            <button type="button" class="btn-action btn-action-delete"
+                    onclick="showDeleteModal(event, this, '{{ fd.name }}')">
+              <i class="fa-regular fa-trash-can"></i> Delete
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div class="empty-state">No custom fields yet.</div>
+      {% endfor %}
+
+      <form method="post" action="{% url 'core:product_field_create' agency_slug=agency.slug %}" class="pref-field-add-form">
+        {% csrf_token %}
+        <div class="pref-field-add-row">
+          <input type="text" name="name" placeholder="Field name…" class="pref-input" required>
+          <select name="field_type" class="pref-input" id="add-product-type-select" onchange="toggleProductAddOptions(this)">
+            <option value="text">Free text</option>
+            <option value="select">Single choice</option>
+            <option value="multiselect">Multiple choice</option>
+          </select>
+          <label class="check-label"><input type="checkbox" name="required"> Required</label>
+          <button type="submit" class="btn-primary-sm btn-xs">Add</button>
+        </div>
+        <div class="form-group" style="padding:0 16px 12px">
+          <label>Applies to <span class="hint">(leave empty for all types)</span></label>
+          <div class="dept-check-group" style="margin-top:6px">
+            {% for val, label in product_types_choices %}
+            <label class="dept-check-label">
+              <input type="checkbox" name="applies_to" value="{{ val }}">
+              <span class="dept-check-pill">{{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="form-group pref-options-wrap pref-options-hidden" id="add-product-options-wrap">
+          <label>Options <span class="hint">(one per line)</span></label>
+          <textarea name="options" class="pref-textarea" rows="3"></textarea>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function toggleOptions(sel) {
+  const wrap = sel.closest('form').querySelector('.pref-options-wrap');
+  wrap.classList.toggle('pref-options-hidden', sel.value === 'text');
+}
+function toggleAddOptions(sel) {
+  document.getElementById('add-options-wrap').classList.toggle('pref-options-hidden', sel.value === 'text');
+}
+function toggleSupplierAddOptions(sel) {
+  document.getElementById('add-supplier-options-wrap').classList.toggle('pref-options-hidden', sel.value === 'text');
+}
+function toggleProductAddOptions(sel) {
+  document.getElementById('add-product-options-wrap').classList.toggle('pref-options-hidden', sel.value === 'text');
+}
+</script>
+{% endblock %}

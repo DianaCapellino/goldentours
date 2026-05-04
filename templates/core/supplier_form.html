@@ -1,0 +1,311 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}{% if target_supplier %}Edit{% else %}New{% endif %} supplier – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if target_supplier %}Edit supplier{% else %}New supplier{% endif %}</div>
+    <div class="page-date"><a href="{% url 'core:supplier_list' agency_slug=agency.slug %}" class="back-link">← Back to suppliers</a></div>
+  </div>
+</div>
+
+{% if error %}
+<div class="form-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="user-form-grid">
+  {% csrf_token %}
+
+  <!-- ── Identity ── -->
+  <div class="form-card">
+    <div class="form-card-title">Identity</div>
+
+    <div class="form-group">
+      <label>Logo / Photo</label>
+      <div class="logo-upload-zone" id="logo-zone" onclick="document.getElementById('logo-input').click()">
+        {% if target_supplier.logo %}
+        <img id="logo-preview-img" src="{{ target_supplier.logo.url }}" alt="Logo">
+        <div class="logo-placeholder" style="display:none">
+          <i class="fa-regular fa-building"></i><span>Logo / photo here</span>
+        </div>
+        {% else %}
+        <img id="logo-preview-img" src="" alt="" style="display:none">
+        <div class="logo-placeholder">
+          <i class="fa-regular fa-building"></i><span>Logo / photo here</span>
+        </div>
+        {% endif %}
+        <span class="logo-upload-hint">Click to upload</span>
+      </div>
+      <input type="file" name="logo" id="logo-input" accept="image/*" style="display:none">
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Name <span class="required">*</span></label>
+        <input type="text" name="name" value="{{ target_supplier.name|default:'' }}" required>
+      </div>
+      <div class="form-group">
+        <label>Code</label>
+        <input type="text" name="code" value="{{ target_supplier.code|default:'' }}" maxlength="6">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Destination <span class="required">*</span></label>
+      <select name="destination" required>
+        <option value="">— select destination —</option>
+        {% for dest in destinations %}
+        <option value="{{ dest.pk }}" {% if target_supplier.destination_id == dest.pk %}selected{% endif %}>{{ dest.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Website</label>
+      <input type="text" name="website" value="{{ target_supplier.website|default:'' }}" placeholder="https://…">
+    </div>
+
+    <div class="form-checks">
+      <label class="check-label">
+        <input type="checkbox" name="active"
+          {% if target_supplier.active or not target_supplier %}checked{% endif %}>
+        Active supplier
+      </label>
+    </div>
+  </div>
+
+  <!-- ── Contact ── -->
+  <div class="form-card">
+    <div class="form-card-title">Contact & details</div>
+
+    <div class="form-group">
+      <label>Address</label>
+      <textarea name="address" rows="3" class="form-textarea">{{ target_supplier.address|default:'' }}</textarea>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Main number</label>
+        <input type="text" name="phone_main" value="{{ target_supplier.phone_main|default:'' }}">
+      </div>
+      <div class="form-group">
+        <label>Emergency number</label>
+        <input type="text" name="phone_emergency" value="{{ target_supplier.phone_emergency|default:'' }}">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Description</label>
+      <textarea name="description" rows="3" class="form-textarea">{{ target_supplier.description|default:'' }}</textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Note</label>
+      <textarea name="note" rows="2" class="form-textarea">{{ target_supplier.note|default:'' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Classification ── -->
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Classification</div>
+    <div class="form-row-2">
+
+      <div class="form-group">
+        <label>Departments</label>
+        {% if departments %}
+        <div class="dept-check-group">
+          {% for dept in departments %}
+          <label class="dept-check-label">
+            <input type="checkbox" name="department" value="{{ dept.pk }}"
+              {% if target_supplier and dept in target_supplier.departments.all %}checked{% endif %}>
+            <span class="dept-check-pill">{{ dept.name }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="hint">No departments yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="form-group" style="align-self:start">
+        <label>&nbsp;</label>
+        <label class="check-label" style="margin-top:6px">
+          <input type="checkbox" name="is_hotel" id="is-hotel-cb"
+            {% if target_supplier.is_hotel %}checked{% endif %}
+            onchange="toggleHotelSection(this.checked)">
+          Is hotel
+        </label>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Hotel details (shown only when is_hotel is checked) ── -->
+  <div class="form-card form-card-full" id="hotel-section"
+       style="{% if not target_supplier.is_hotel %}display:none{% endif %}">
+    <div class="form-card-title">Hotel details</div>
+
+    <div class="hotel-photos-grid dest-photos-grid">
+      {% for photo_num, photo_obj in hotel_photos %}
+      <div class="form-group">
+        <label>Photo {{ photo_num }}</label>
+        <div class="hotel-photo-zone" onclick="document.getElementById('photo-input-{{ photo_num }}').click()">
+          {% if photo_obj %}
+          <img id="hotel-photo-preview-{{ photo_num }}" src="{{ photo_obj.url }}" alt="">
+          <div class="hotel-photo-placeholder" style="display:none"><i class="fa-regular fa-image"></i></div>
+          {% else %}
+          <img id="hotel-photo-preview-{{ photo_num }}" src="" alt="" style="display:none">
+          <div class="hotel-photo-placeholder"><i class="fa-regular fa-image"></i></div>
+          {% endif %}
+          <span class="logo-upload-hint">Click to upload</span>
+        </div>
+        <input type="file" name="photo{{ photo_num }}" id="photo-input-{{ photo_num }}" accept="image/*" style="display:none"
+               onchange="previewHotelPhoto(this, {{ photo_num }})">
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-row-2" style="margin-top:20px">
+      <div class="form-group">
+        <label>Hotel quality</label>
+        <select name="hotel_quality">
+          <option value="">— none —</option>
+          {% for val, label in hotel_quality_options %}
+          <option value="{{ val }}" {% if target_supplier.hotel_quality == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Accommodation type</label>
+        <select name="accommodation_type">
+          <option value="">— none —</option>
+          {% for val, label in accommodation_type_options %}
+          <option value="{{ val }}" {% if target_supplier.accommodation_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-3" style="margin-top:12px">
+      <div class="form-group">
+        <label>Children ranking</label>
+        <select name="children_ranking">
+          <option value="">— none —</option>
+          {% for val, label in ranking_options %}
+          <option value="{{ val }}" {% if target_supplier.children_ranking == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Disabled ranking</label>
+        <select name="disabled_ranking">
+          <option value="">— none —</option>
+          {% for val, label in ranking_options %}
+          <option value="{{ val }}" {% if target_supplier.disabled_ranking == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Sustainability ranking</label>
+        <select name="sustainability_ranking">
+          <option value="">— none —</option>
+          {% for val, label in ranking_options %}
+          <option value="{{ val }}" {% if target_supplier.sustainability_ranking == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-top:16px">
+      <label>Interests</label>
+      <div class="dept-check-group">
+        {% for val, label in interests %}
+        <label class="dept-check-label">
+          <input type="checkbox" name="interests" value="{{ val }}"
+            {% if val in supplier_interests %}checked{% endif %}>
+          <span class="dept-check-pill">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Custom fields ── -->
+  {% if field_defs %}
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Additional info</div>
+    <div class="custom-fields-grid">
+      {% for field in field_defs %}
+      <div class="form-group">
+        <label>{{ field.name }}{% if field.required %} <span class="required">*</span>{% endif %}</label>
+
+        {% if field.field_type == 'text' %}
+          <input type="text" name="sf_{{ field.id }}"
+            value="{{ custom_values|get_item:field.id|default:'' }}"
+            {% if field.required %}required{% endif %}>
+
+        {% elif field.field_type == 'select' %}
+          <select name="sf_{{ field.id }}" {% if field.required %}required{% endif %}>
+            <option value="">— none —</option>
+            {% for opt in field.get_options %}
+            <option value="{{ opt }}" {% if custom_values|get_item:field.id == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+
+        {% elif field.field_type == 'multiselect' %}
+          <div class="dept-check-group">
+            {% for opt in field.get_options %}
+            <label class="dept-check-label">
+              <input type="checkbox" name="sf_{{ field.id }}" value="{{ opt }}"
+                {% with cur=custom_values|get_item:field.id %}{% if cur and opt in cur %}checked{% endif %}{% endwith %}>
+              <span class="dept-check-pill">{{ opt }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="form-actions">
+    <a href="{% url 'core:supplier_list' agency_slug=agency.slug %}" class="btn-secondary-sm js-cancel">Cancel</a>
+    <button type="submit" class="btn-primary-sm">{% if target_supplier %}Save changes{% else %}Create supplier{% endif %}</button>
+  </div>
+</form>
+
+<script>
+document.getElementById('logo-input').addEventListener('change', function () {
+  if (!this.files || !this.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('logo-preview-img');
+    const ph = document.querySelector('#logo-zone .logo-placeholder');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (ph) ph.style.display = 'none';
+  };
+  reader.readAsDataURL(this.files[0]);
+});
+
+function previewHotelPhoto(input, idx) {
+  if (!input.files || !input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('hotel-photo-preview-' + idx);
+    const ph = input.closest('.hotel-photo-zone').querySelector('.hotel-photo-placeholder');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (ph) ph.style.display = 'none';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function toggleHotelSection(show) {
+  document.getElementById('hotel-section').style.display = show ? '' : 'none';
+}
+</script>
+{% endblock %}

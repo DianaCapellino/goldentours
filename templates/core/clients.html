@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Clients – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Clients</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+  <a href="{% url 'core:client_create' agency_slug=agency.slug %}" class="btn-primary-sm">+ New client</a>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Client list</span>
+    <div class="user-search-wrap">
+      <input type="text" id="client-search" placeholder="Search…" class="user-search-input" oninput="filterClients(this.value)">
+    </div>
+  </div>
+
+  <div class="client-table-header">
+    <span>Client</span>
+    <span>Country</span>
+    <span>Department</span>
+    <span>Category</span>
+    <span class="col-center">Active</span>
+    <span></span>
+  </div>
+
+  <div id="client-list">
+    {% for c in clients %}
+    <div class="client-row" data-search="{{ c.name|lower }} {{ c.country.name|lower|default:'' }} {% for d in c.departments.all %}{{ d.name|lower }} {% endfor %}{{ c.category.name|lower|default:'' }}">
+
+      <div class="client-col-name">
+        <span class="client-name">{{ c.name }}</span>
+      </div>
+
+      <div class="client-col-text">
+        {% if c.country %}
+          <span class="client-flag">{{ c.country.unicode_flag }}</span> {{ c.country.name }}
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </div>
+
+      <div class="client-col-text">
+        {% for dept in c.departments.all %}
+          {{ dept.name }}{% if not forloop.last %}, {% endif %}
+        {% empty %}
+          <span class="muted">—</span>
+        {% endfor %}
+      </div>
+
+      <div class="client-col-text">
+        {% if c.category %}
+          <span class="perm-tag perm-tag-view">{{ c.category.code }}</span> {{ c.category.name }}
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </div>
+
+      <div class="col-status">
+        {% if c.is_activated %}
+          <span class="status-dot status-active" title="Active"></span>
+        {% else %}
+          <span class="status-dot status-inactive" title="Inactive"></span>
+        {% endif %}
+      </div>
+
+      <div class="col-actions">
+        <a href="{% url 'core:client_edit' agency_slug=agency.slug client_id=c.pk %}" class="btn-action btn-action-edit">
+          <i class="fa-regular fa-pen-to-square"></i> Edit
+        </a>
+        <form method="post" action="{% url 'core:client_delete' agency_slug=agency.slug client_id=c.pk %}">
+          {% csrf_token %}
+          <button type="button" class="btn-action btn-action-delete"
+                  onclick="showDeleteModal(event, this, '{{ c.name }}')">
+            <i class="fa-regular fa-trash-can"></i> Delete
+          </button>
+        </form>
+      </div>
+
+    </div>
+    {% empty %}
+    <div class="empty-state">No clients yet.</div>
+    {% endfor %}
+  </div>
+
+  <div id="client-empty-search" class="empty-state" style="display:none">No clients match your search.</div>
+</div>
+
+<script>
+function filterClients(q) {
+  q = q.toLowerCase().trim();
+  let rows = document.querySelectorAll('#client-list .client-row');
+  let visible = 0;
+  rows.forEach(r => {
+    const match = !q || r.dataset.search.includes(q);
+    r.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('client-empty-search').style.display = (visible === 0 && q) ? '' : 'none';
+}
+</script>
+{% endblock %}

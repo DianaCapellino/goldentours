@@ -1,0 +1,357 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}{% if product %}Edit{% else %}New{% endif %} product – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if product %}Edit product{% else %}New product{% endif %}</div>
+    <div class="page-date"><a href="{% url 'core:product_list' agency_slug=agency.slug %}" class="back-link">← Back to products</a></div>
+  </div>
+</div>
+
+{% if error %}
+<div class="form-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="user-form-grid">
+  {% csrf_token %}
+
+  <!-- ── Identity ── -->
+  <div class="form-card">
+    <div class="form-card-title">Identity</div>
+
+    <div class="form-group">
+      <label class="form-label">Name <span class="req">*</span></label>
+      <input type="text" name="name" class="form-input" value="{{ product.name|default:'' }}" required>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Destination</label>
+        <select id="dest-filter" class="cs-init form-input">
+          <option value="">— All destinations —</option>
+          {% for d in destinations %}
+          <option value="{{ d.pk }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Supplier <span class="req">*</span></label>
+        <select name="supplier" id="supplier-select" class="cs-init form-input">
+          <option value="">— Select supplier —</option>
+          {% for s in suppliers %}
+          <option value="{{ s.pk }}" data-dest="{{ s.destination_id }}"
+                  {% if product.supplier_id == s.pk %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea name="description" class="form-textarea" rows="3">{{ product.description|default:'' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Classification ── -->
+  <div class="form-card">
+    <div class="form-card-title">Classification</div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Product type <span class="req">*</span></label>
+        <select name="product_type" id="product-type-select" class="cs-init form-input" onchange="onTypeChange(this.value)">
+          <option value="">— Select type —</option>
+          {% for val, label in product_types %}
+          <option value="{{ val }}" {% if product.product_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Active</label>
+        <label class="check-label">
+          <input type="checkbox" name="active" {% if product.active or not product %}checked{% endif %}>
+          Active
+        </label>
+      </div>
+    </div>
+
+    <!-- Tour timing — only for Tour, Experience, Package -->
+    <div class="form-group prod-field-timing" style="display:none">
+      <label class="form-label">Tour timing</label>
+      <div class="dept-check-group">
+        {% for val, label in tour_timing_options %}
+        <label class="dept-check-label">
+          <input type="checkbox" name="tour_timing" value="{{ val }}"
+                 {% if val in selected_timing %}checked{% endif %}>
+          <span class="dept-check-pill">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Transfer mode — only for Transfer -->
+    <div class="form-group prod-field-transfer-mode" style="display:none">
+      <label class="form-label">Transfer mode</label>
+      <div class="transfer-mode-group">
+        {% for val, label in transfer_modes %}
+        <label class="transfer-mode-label">
+          <input type="checkbox" name="transfer_mode" value="{{ val }}"
+                 {% if val in selected_transfer_mode %}checked{% endif %}>
+          <span class="transfer-mode-pill">
+            {% if val == 'PLANE' %}<i class="fa-solid fa-plane"></i>
+            {% elif val == 'TRAIN' %}<i class="fa-solid fa-train"></i>
+            {% elif val == 'BUS' %}<i class="fa-solid fa-bus"></i>
+            {% elif val == 'CAR' %}<i class="fa-solid fa-car"></i>
+            {% endif %}
+            {{ label }}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Shared / Private — Tour, Experience, Transfer, Package, Item -->
+    <div class="form-group prod-field-service-mode" style="display:none">
+      <label class="form-label">Modality</label>
+      <div class="dept-check-group">
+        {% for val, label in service_modes %}
+        <label class="dept-check-label">
+          <input type="checkbox" name="service_mode" value="{{ val }}"
+                 {% if val in selected_service_mode %}checked{% endif %}>
+          <span class="dept-check-pill">
+            {% if val == 'SHARED' %}<i class="fa-solid fa-users"></i>
+            {% elif val == 'PRIVATE' %}<i class="fa-solid fa-user"></i>
+            {% endif %}
+            {{ label }}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Notes ── -->
+  <div class="form-card">
+    <div class="form-card-title">Notes</div>
+    <div class="form-group">
+      <label class="form-label">Internal note</label>
+      <textarea name="note" class="form-textarea" rows="2">{{ product.note|default:'' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Route — only for Tour, Experience, Transfer, Package ── -->
+  <div class="form-card prod-field-route" style="display:none">
+    <div class="form-card-title">Route</div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Start</label>
+        <input type="text" name="start" class="form-input" value="{{ product.start|default:'' }}" placeholder="Starting point…">
+      </div>
+      <div class="form-group">
+        <label class="form-label">End</label>
+        <input type="text" name="end" class="form-input" value="{{ product.end|default:'' }}" placeholder="End point…">
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Characteristics — only for Tour, Experience, Package ── -->
+  <div class="form-card form-card-full prod-field-characteristics" style="display:none">
+    <div class="form-card-title">Characteristics</div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Attractions</label>
+        <div class="dept-check-group">
+          {% for val, label in attractions %}
+          <label class="dept-check-label">
+            <input type="checkbox" name="attractions" value="{{ val }}"
+              {% if val in prod_attractions %}checked{% endif %}>
+            <span class="dept-check-pill">{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Interests</label>
+        <div class="dept-check-group">
+          {% for val, label in interests %}
+          <label class="dept-check-label">
+            <input type="checkbox" name="interests" value="{{ val }}"
+              {% if val in prod_interests %}checked{% endif %}>
+            <span class="dept-check-pill">{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Photos — Hotel, Tour, Experience, Package ── -->
+  <div class="form-card form-card-full prod-field-photos" style="display:none">
+    <div class="form-card-title">Photos</div>
+    <div class="hotel-photos-grid dest-photos-grid">
+      {% for photo_num, photo_obj in product_photos %}
+      <div>
+        <label>Photo {{ photo_num }}</label>
+        <div class="hotel-photo-zone" onclick="document.getElementById('prod-photo-input-{{ photo_num }}').click()">
+          {% if photo_obj %}
+          <img id="prod-photo-preview-{{ photo_num }}" src="{{ photo_obj.url }}" alt="">
+          <div class="hotel-photo-placeholder" style="display:none"><i class="fa-regular fa-image"></i></div>
+          {% else %}
+          <img id="prod-photo-preview-{{ photo_num }}" src="" alt="" style="display:none">
+          <div class="hotel-photo-placeholder"><i class="fa-regular fa-image"></i></div>
+          {% endif %}
+          <span class="logo-upload-hint">Click to upload</span>
+        </div>
+        <input type="file" name="photo{{ photo_num }}" id="prod-photo-input-{{ photo_num }}" accept="image/*" style="display:none"
+               onchange="previewProductPhoto(this, {{ photo_num }})">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ── Custom fields ── -->
+  {% for fd in field_defs %}
+  <div class="form-card prod-custom-field"
+       data-applies-to="{{ fd.applies_to }}"
+       style="display:none">
+    <div class="form-card-title">{{ fd.name }}</div>
+    <div class="form-group">
+      {% if fd.field_type == 'text' %}
+      <input type="text" name="pf_{{ fd.pk }}" class="form-input"
+             value="{{ custom_values|get_item:fd.pk|default:'' }}">
+
+      {% elif fd.field_type == 'number' %}
+      <input type="number" name="pf_{{ fd.pk }}" class="form-input"
+             value="{{ custom_values|get_item:fd.pk|default:'' }}">
+
+      {% elif fd.field_type == 'date' %}
+      <input type="date" name="pf_{{ fd.pk }}" class="form-input"
+             value="{{ custom_values|get_item:fd.pk|default:'' }}">
+
+      {% elif fd.field_type == 'select' %}
+      <select name="pf_{{ fd.pk }}" class="cs-init form-input">
+        <option value="">—</option>
+        {% for opt in fd.get_options %}
+        <option value="{{ opt }}"
+          {% if custom_values|get_item:fd.pk == opt %}selected{% endif %}>{{ opt }}</option>
+        {% endfor %}
+      </select>
+
+      {% elif fd.field_type == 'multiselect' %}
+      <div class="dept-check-group">
+        {% for opt in fd.get_options %}
+        <label class="dept-check-label">
+          <input type="checkbox" name="pf_{{ fd.pk }}" value="{{ opt }}"
+            {% if opt in custom_values|get_item:fd.pk|default:'' %}checked{% endif %}>
+          <span class="dept-check-pill">{{ opt }}</span>
+        </label>
+        {% endfor %}
+      </div>
+
+      {% elif fd.field_type == 'textarea' %}
+      <textarea name="pf_{{ fd.pk }}" class="form-textarea" rows="2">{{ custom_values|get_item:fd.pk|default:'' }}</textarea>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- ── Actions ── -->
+  <div class="form-actions">
+    <a href="{% url 'core:product_list' agency_slug=agency.slug %}" class="btn-secondary-sm js-cancel">Cancel</a>
+    <button type="submit" class="btn-primary-sm">{% if product %}Save changes{% else %}Create product{% endif %}</button>
+  </div>
+
+</form>
+
+<script>
+const TIMING_TYPES       = ['TOUR', 'EXPERIENCE', 'PACKAGE'];
+const ROUTE_TYPES        = ['TOUR', 'EXPERIENCE', 'TRANSFER', 'PACKAGE'];
+const PHOTO_TYPES        = ['HOTEL', 'TOUR', 'EXPERIENCE', 'PACKAGE'];
+const TRANSFER_MODE_TYPES = ['TRANSFER'];
+const SERVICE_MODE_TYPES  = ['TOUR', 'EXPERIENCE', 'TRANSFER', 'PACKAGE', 'ITEM'];
+
+function onTypeChange(val) {
+  const show = (cls, condition) =>
+    document.querySelectorAll(cls).forEach(el => { el.style.display = condition ? '' : 'none'; });
+  show('.prod-field-timing',         TIMING_TYPES.includes(val));
+  show('.prod-field-route',          ROUTE_TYPES.includes(val));
+  show('.prod-field-transfer-mode',  TRANSFER_MODE_TYPES.includes(val));
+  show('.prod-field-service-mode',   SERVICE_MODE_TYPES.includes(val));
+  show('.prod-field-characteristics', TIMING_TYPES.includes(val));
+  show('.prod-field-photos',         PHOTO_TYPES.includes(val));
+
+  // Custom fields: show if applies_to is empty (all types) or contains current type
+  document.querySelectorAll('.prod-custom-field').forEach(el => {
+    const appliesTo = el.dataset.appliesTo || '';
+    const types = appliesTo ? appliesTo.split(',').map(s => s.trim()) : [];
+    el.style.display = (val && (types.length === 0 || types.includes(val))) ? '' : 'none';
+  });
+}
+
+// The custom select fires change on the native <select>; also run on load
+document.addEventListener('DOMContentLoaded', function() {
+  const sel = document.getElementById('product-type-select');
+  if (sel) onTypeChange(sel.value);
+  sel.addEventListener('change', function() { onTypeChange(this.value); });
+});
+
+// Destination → Supplier filter
+// Runs on window.load so cs-init has already built the .cs-opt elements
+function filterSupplierByDest(destId) {
+  const supplierNative = document.getElementById('supplier-select');
+  if (!supplierNative) return;
+  const wrap = supplierNative.closest('.cs-wrap');
+  if (!wrap) return;
+
+  wrap.querySelectorAll('.cs-opt').forEach(function(opt) {
+    const optDest = opt.dataset.dest || '';
+    opt.style.display = (!destId || !optDest || optDest === destId) ? '' : 'none';
+  });
+
+  // If current selection is now hidden, reset it
+  const currentOpt = wrap.querySelector('.cs-opt.cs-selected');
+  if (currentOpt && currentOpt.style.display === 'none') {
+    supplierNative.value = '';
+    supplierNative.dispatchEvent(new Event('change', {bubbles: true}));
+  }
+}
+
+window.addEventListener('load', function() {
+  const destSel = document.getElementById('dest-filter');
+  const supplierNative = document.getElementById('supplier-select');
+
+  // Pre-select destination when editing (detect from selected supplier option)
+  if (supplierNative && supplierNative.value) {
+    const selOpt = supplierNative.querySelector('option[value="' + supplierNative.value + '"]');
+    if (selOpt && selOpt.dataset.dest && destSel) {
+      destSel.value = selOpt.dataset.dest;
+      destSel.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+  }
+
+  if (destSel) {
+    destSel.addEventListener('change', function() {
+      filterSupplierByDest(this.value);
+    });
+    filterSupplierByDest(destSel.value);
+  }
+});
+
+function previewProductPhoto(input, idx) {
+  const img = document.getElementById('prod-photo-preview-' + idx);
+  const ph = input.closest('.hotel-photo-zone').querySelector('.hotel-photo-placeholder');
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      img.src = e.target.result;
+      img.style.display = '';
+      if (ph) ph.style.display = 'none';
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}{% if target_client %}Edit{% else %}New{% endif %} client – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if target_client %}Edit client{% else %}New client{% endif %}</div>
+    <div class="page-date"><a href="{% url 'core:client_list' agency_slug=agency.slug %}" class="back-link">← Back to clients</a></div>
+  </div>
+</div>
+
+{% if error %}
+<div class="form-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="user-form-grid">
+  {% csrf_token %}
+
+  <!-- ── Identity ── -->
+  <div class="form-card">
+    <div class="form-card-title">Identity</div>
+
+    <div class="form-group">
+      <label>Logo / Photo</label>
+      <div class="logo-upload-zone" id="logo-zone" onclick="document.getElementById('logo-input').click()">
+        {% if target_client.logo %}
+        <img id="logo-preview-img" src="{{ target_client.logo.url }}" alt="Logo">
+        <div class="logo-placeholder" style="display:none">
+          <i class="fa-regular fa-image"></i><span>Logo / photo here</span>
+        </div>
+        {% else %}
+        <img id="logo-preview-img" src="" alt="" style="display:none">
+        <div class="logo-placeholder">
+          <i class="fa-regular fa-image"></i><span>Logo / photo here</span>
+        </div>
+        {% endif %}
+        <span class="logo-upload-hint">Click to upload</span>
+      </div>
+      <input type="file" name="logo" id="logo-input" accept="image/*" style="display:none">
+    </div>
+
+    <div class="form-group">
+      <label>Name <span class="required">*</span></label>
+      <input type="text" name="name" value="{{ target_client.name|default:'' }}" required>
+    </div>
+
+    <div class="form-group">
+      <label>Website</label>
+      <input type="text" name="website" value="{{ target_client.website|default:'' }}" placeholder="https://…">
+    </div>
+
+    <div class="form-checks">
+      <label class="check-label">
+        <input type="checkbox" name="is_activated"
+          {% if target_client.is_activated or not target_client %}checked{% endif %}>
+        Active client
+      </label>
+    </div>
+  </div>
+
+  <!-- ── Contact ── -->
+  <div class="form-card">
+    <div class="form-card-title">Contact</div>
+
+    <div class="form-group">
+      <label>Address</label>
+      <textarea name="address" rows="3" class="form-textarea">{{ target_client.address|default:'' }}</textarea>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Main number</label>
+        <input type="text" name="phone_main" value="{{ target_client.phone_main|default:'' }}">
+      </div>
+      <div class="form-group">
+        <label>Emergency number</label>
+        <input type="text" name="phone_emergency" value="{{ target_client.phone_emergency|default:'' }}">
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Classification ── -->
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Classification</div>
+    <div class="form-row-3">
+
+      <div class="form-group">
+        <label>Country</label>
+        <select name="country">
+          <option value="">— none —</option>
+          {% for code, cname in countries %}
+          <option value="{{ code }}" {% if target_client.country.code == code %}selected{% endif %}>{{ cname }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Category</label>
+        <select name="category">
+          <option value="">— none —</option>
+          {% for cat in categories %}
+          <option value="{{ cat.pk }}" {% if target_client.category_id == cat.pk %}selected{% endif %}>{{ cat.code }} – {{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Departments</label>
+        {% if departments %}
+        <div class="dept-check-group">
+          {% for dept in departments %}
+          <label class="dept-check-label">
+            <input type="checkbox" name="department" value="{{ dept.pk }}"
+              {% if target_client and dept in target_client.departments.all %}checked{% endif %}>
+            <span class="dept-check-pill">{{ dept.name }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="hint">No departments yet.</p>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Custom fields ── -->
+  {% if field_defs %}
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Additional info</div>
+    <div class="custom-fields-grid">
+      {% for field in field_defs %}
+      <div class="form-group">
+        <label>{{ field.name }}{% if field.required %} <span class="required">*</span>{% endif %}</label>
+
+        {% if field.field_type == 'text' %}
+          <input type="text" name="cf_{{ field.id }}"
+            value="{{ custom_values|get_item:field.id|default:'' }}"
+            {% if field.required %}required{% endif %}>
+
+        {% elif field.field_type == 'select' %}
+          <select name="cf_{{ field.id }}" {% if field.required %}required{% endif %}>
+            <option value="">— none —</option>
+            {% for opt in field.get_options %}
+            <option value="{{ opt }}" {% if custom_values|get_item:field.id == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+
+        {% elif field.field_type == 'multiselect' %}
+          <div class="dept-check-group">
+            {% for opt in field.get_options %}
+            <label class="dept-check-label">
+              <input type="checkbox" name="cf_{{ field.id }}" value="{{ opt }}"
+                {% with cur=custom_values|get_item:field.id %}{% if cur and opt in cur %}checked{% endif %}{% endwith %}>
+              <span class="dept-check-pill">{{ opt }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="form-actions">
+    <a href="{% url 'core:client_list' agency_slug=agency.slug %}" class="btn-secondary-sm js-cancel">Cancel</a>
+    <button type="submit" class="btn-primary-sm">{% if target_client %}Save changes{% else %}Create client{% endif %}</button>
+  </div>
+</form>
+
+<script>
+document.getElementById('logo-input').addEventListener('change', function () {
+  if (!this.files || !this.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('logo-preview-img');
+    const ph = document.querySelector('#logo-zone .logo-placeholder');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (ph) ph.style.display = 'none';
+  };
+  reader.readAsDataURL(this.files[0]);
+});
+</script>
+{% endblock %}

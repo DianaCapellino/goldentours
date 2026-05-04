@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}{% if target_user %}Edit{% else %}New{% endif %} user – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if target_user %}Edit user{% else %}New user{% endif %}</div>
+    <div class="page-date"><a href="{% url 'core:user_list' agency_slug=agency.slug %}" class="back-link">← Back to users</a></div>
+  </div>
+</div>
+
+{% if error %}
+<div class="form-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" class="user-form-grid">
+  {% csrf_token %}
+
+  <!-- ── Personal info ── -->
+  <div class="form-card">
+    <div class="form-card-title">Personal info</div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>First name</label>
+        <input type="text" name="first_name" value="{{ target_user.first_name|default:'' }}">
+      </div>
+      <div class="form-group">
+        <label>Last name</label>
+        <input type="text" name="last_name" value="{{ target_user.last_name|default:'' }}">
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Username <span class="required">*</span></label>
+        <input type="text" name="username" value="{{ target_user.username|default:'' }}" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" name="email" value="{{ target_user.email|default:'' }}">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Password {% if target_user %}<span class="hint">(leave blank to keep current)</span>{% else %}<span class="required">*</span>{% endif %}</label>
+      <input type="password" name="password" autocomplete="new-password">
+    </div>
+  </div>
+
+  <!-- ── Role & settings ── -->
+  <div class="form-card">
+    <div class="form-card-title">Role & settings</div>
+
+    <div class="form-group">
+      <label>Departments</label>
+      {% if departments %}
+      <div class="dept-check-group">
+        {% for dept in departments %}
+        <label class="dept-check-label">
+          <input type="checkbox" name="department" value="{{ dept.pk }}"
+            {% if target_user and dept in target_user.departments.all %}checked{% endif %}>
+          <span class="dept-check-pill">{{ dept.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">No departments yet. Add them in <a href="{% url 'core:preferences' agency_slug=agency.slug %}">Preferences</a>.</p>
+      {% endif %}
+    </div>
+
+    <div class="form-group">
+      <label>Stats color</label>
+      <div class="color-picker-row">
+        {% for col in pastel_colors %}
+        <label class="color-swatch-label">
+          <input type="radio" name="color" value="{{ col }}"
+            {% if target_user.color == col or not target_user and forloop.first %}checked{% endif %}>
+          <span class="color-swatch" style="background:{{ col }}"></span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-checks">
+      <label class="check-label">
+        <input type="checkbox" name="is_activated" {% if target_user.is_activated or not target_user %}checked{% endif %}>
+        Active user
+      </label>
+      <label class="check-label">
+        <input type="checkbox" name="can_manage_users" {% if target_user.can_manage_users %}checked{% endif %}>
+        Can manage users
+      </label>
+    </div>
+  </div>
+
+  <!-- ── Permissions ── -->
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Section permissions</div>
+    <div class="perm-grid">
+      <div class="perm-grid-header">
+        <span>Section</span>
+        <span>None</span>
+        <span>View</span>
+        <span>Edit</span>
+      </div>
+      {% for section, label in sections %}
+        {% with p=existing_perms|get_item:section %}
+          {% if p %}
+            {% if p.can_edit %}{% with cur="edit" %}{% endwith %}{% endif %}
+            {% comment %}Determine current level{% endcomment %}
+            {% if p.can_edit %}
+              {% with cur_level="edit" %}
+              <div class="perm-grid-row">
+                <span class="perm-section-label">{{ label }}</span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="none"></span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="view"></span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="edit" checked></span>
+              </div>
+              {% endwith %}
+            {% elif p.can_view %}
+              <div class="perm-grid-row">
+                <span class="perm-section-label">{{ label }}</span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="none"></span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="view" checked></span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="edit"></span>
+              </div>
+            {% else %}
+              <div class="perm-grid-row">
+                <span class="perm-section-label">{{ label }}</span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="none" checked></span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="view"></span>
+                <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="edit"></span>
+              </div>
+            {% endif %}
+          {% else %}
+            {# New user defaults: trips=edit, settings=none, rest=view #}
+            <div class="perm-grid-row">
+              <span class="perm-section-label">{{ label }}</span>
+              <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="none"
+                {% if section == "settings" %}checked{% endif %}></span>
+              <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="view"
+                {% if section != "trips" and section != "settings" %}checked{% endif %}></span>
+              <span class="perm-radio-cell"><input type="radio" name="perm_{{ section }}" value="edit"
+                {% if section == "trips" %}checked{% endif %}></span>
+            </div>
+          {% endif %}
+        {% endwith %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'core:user_list' agency_slug=agency.slug %}" class="btn-secondary-sm">Cancel</a>
+    <button type="submit" class="btn-primary-sm">{% if target_user %}Save changes{% else %}Create user{% endif %}</button>
+  </div>
+</form>
+{% endblock %}

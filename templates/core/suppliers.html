@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Suppliers – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Suppliers</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+  <a href="{% url 'core:supplier_create' agency_slug=agency.slug %}" class="btn-primary-sm">+ New supplier</a>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Supplier list</span>
+    <div class="user-search-wrap">
+      <input type="text" id="supplier-search" placeholder="Search…" class="user-search-input" oninput="filterSuppliers(this.value)">
+    </div>
+  </div>
+
+  <div class="supplier-table-header">
+    <span>Supplier</span>
+    <span>Destination</span>
+    <span>Departments</span>
+    <span class="col-center">Hotel</span>
+    <span class="col-center">Active</span>
+    <span></span>
+  </div>
+
+  <div id="supplier-list">
+    {% for s in suppliers %}
+    <div class="supplier-row" data-search="{{ s.name|lower }} {{ s.code|lower }} {{ s.destination.name|lower }} {% for d in s.departments.all %}{{ d.name|lower }} {% endfor %}">
+
+      <div class="client-col-name">
+        <div>
+          <span class="client-name">{{ s.name }}</span>
+          {% if s.code %}<span class="client-tp-id">{{ s.code }}</span>{% endif %}
+        </div>
+      </div>
+
+      <div class="client-col-text">{{ s.destination.name }}</div>
+
+      <div class="client-col-text">
+        {% for dept in s.departments.all %}
+          {{ dept.name }}{% if not forloop.last %}, {% endif %}
+        {% empty %}
+          <span class="muted">—</span>
+        {% endfor %}
+      </div>
+
+      <div class="col-status">
+        {% if s.is_hotel %}
+          <span class="status-dot status-active" title="Hotel"></span>
+        {% else %}
+          <span class="status-dot status-inactive" title="Not hotel"></span>
+        {% endif %}
+      </div>
+
+      <div class="col-status">
+        {% if s.active %}
+          <span class="status-dot status-active" title="Active"></span>
+        {% else %}
+          <span class="status-dot status-inactive" title="Inactive"></span>
+        {% endif %}
+      </div>
+
+      <div class="col-actions">
+        <a href="{% url 'core:supplier_edit' agency_slug=agency.slug supplier_id=s.pk %}" class="btn-action btn-action-edit">
+          <i class="fa-regular fa-pen-to-square"></i> Edit
+        </a>
+        <form method="post" action="{% url 'core:supplier_delete' agency_slug=agency.slug supplier_id=s.pk %}">
+          {% csrf_token %}
+          <button type="button" class="btn-action btn-action-delete"
+                  onclick="showDeleteModal(event, this, '{{ s.name }}')">
+            <i class="fa-regular fa-trash-can"></i> Delete
+          </button>
+        </form>
+      </div>
+
+    </div>
+    {% empty %}
+    <div class="empty-state">No suppliers yet.</div>
+    {% endfor %}
+  </div>
+
+  <div id="supplier-empty-search" class="empty-state" style="display:none">No suppliers match your search.</div>
+</div>
+
+<script>
+function filterSuppliers(q) {
+  q = q.toLowerCase().trim();
+  let rows = document.querySelectorAll('#supplier-list .supplier-row');
+  let visible = 0;
+  rows.forEach(r => {
+    const match = !q || r.dataset.search.includes(q);
+    r.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('supplier-empty-search').style.display = (visible === 0 && q) ? '' : 'none';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,107 @@
+/* ─── Default variable values (Premium theme fallback) ──────────────────── */
+:root {
+  --c-primary:   #7F77DD;
+  --c-secondary: #D85A30;
+  --c-accent:    #EF9F27;
+  --c-dark:      #1E1640;
+  --c-card-bg:   #EEEDFE;
+}
+
+/* ─── Preset theme overrides ────────────────────────────────────────────── */
+/* Applied via <body class="theme-X">; the :root injection from base.html
+   takes precedence for custom agencies since it appears in <head> first.   */
+
+.theme-sea {
+  --c-primary:   #1A6F8A;
+  --c-secondary: #2E9E7C;
+  --c-accent:    #F4C34B;
+  --c-dark:      #0D2B35;
+  --c-card-bg:   #E6F4F8;
+}
+
+.theme-adventure {
+  --c-primary:   #4A7C3F;
+  --c-secondary: #C4622D;
+  --c-accent:    #E8B84B;
+  --c-dark:      #1C2B1A;
+  --c-card-bg:   #EBF3E8;
+}
+
+.theme-classic {
+  --c-primary:   #2C4A6E;
+  --c-secondary: #8B2C2C;
+  --c-accent:    #C8A84B;
+  --c-dark:      #1A1A2E;
+  --c-card-bg:   #EAF0F8;
+}
+
+/* ─── Navbar ─────────────────────────────────────────────────────────────── */
+.site-navbar {
+  background-color: var(--c-dark);
+}
+
+/* ─── Buttons ────────────────────────────────────────────────────────────── */
+.btn-primary {
+  background-color: var(--c-primary);
+  border-color: var(--c-primary);
+  color: #fff;
+}
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: color-mix(in srgb, var(--c-primary) 80%, black);
+  border-color: color-mix(in srgb, var(--c-primary) 80%, black);
+  color: #fff;
+}
+
+.btn-accent {
+  background-color: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-dark);
+  font-weight: 600;
+}
+.btn-accent:hover,
+.btn-accent:focus {
+  background-color: color-mix(in srgb, var(--c-accent) 82%, black);
+  border-color: color-mix(in srgb, var(--c-accent) 82%, black);
+  color: var(--c-dark);
+}
+
+/* ─── Trip cards ─────────────────────────────────────────────────────────── */
+.trip-card {
+  background-color: var(--c-card-bg);
+  transition: transform .15s ease, box-shadow .15s ease;
+  cursor: pointer;
+}
+.trip-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12) !important;
+}
+.trip-card .card-title {
+  color: var(--c-dark);
+}
+
+/* ─── Hero ───────────────────────────────────────────────────────────────── */
+.hero-section {
+  background: linear-gradient(135deg, var(--c-dark) 0%, var(--c-primary) 100%);
+}
+
+/* ─── Footer ─────────────────────────────────────────────────────────────── */
+.site-footer {
+  background-color: var(--c-dark);
+  color: rgba(255, 255, 255, .65);
+}
+
+/* ─── Accordion ──────────────────────────────────────────────────────────── */
+.accordion-button:not(.collapsed) {
+  background-color: var(--c-card-bg);
+  color: var(--c-dark);
+  box-shadow: none;
+}
+.accordion-button:focus {
+  box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--c-primary) 30%, transparent);
+}
+
+/* ─── Utility overrides ──────────────────────────────────────────────────── */
+.text-primary { color: var(--c-primary) !important; }
+.bg-primary   { background-color: var(--c-primary) !important; }
+.border-primary { border-color: var(--c-primary) !important; }

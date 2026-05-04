@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+
+<!-- ── Page header ── -->
+<div class="page-header">
+  <div>
+    <div class="page-title">Good morning, {{ request.user.first_name|default:request.user.username }}</div>
+    <div class="page-date">{{ today }}</div>
+  </div>
+  <a href="{% url 'admin:core_trip_add' %}" class="btn-primary-sm">+ New trip</a>
+</div>
+
+<!-- ── KPI cards ── -->
+<div class="kpi-grid">
+  <div class="kpi" onclick="sendPrompt('Show me open leads detail')">
+    <div class="kpi-accent" style="background:var(--c-primary)"></div>
+    <div class="kpi-label">Open leads</div>
+    <div class="kpi-value">{{ kpi_leads }}</div>
+    <div class="kpi-sub">Sales pipeline coming soon</div>
+  </div>
+  <div class="kpi" onclick="sendPrompt('Show me quotes and bookings')">
+    <div class="kpi-accent" style="background:#1D9E75"></div>
+    <div class="kpi-label">Quotes sent</div>
+    <div class="kpi-value">{{ kpi_quotes }}</div>
+    <div class="kpi-sub">Sales pipeline coming soon</div>
+  </div>
+  <div class="kpi" onclick="sendPrompt('Show me confirmed bookings')">
+    <div class="kpi-accent" style="background:var(--c-accent)"></div>
+    <div class="kpi-label">Published trips</div>
+    <div class="kpi-value">{{ trips_published }}</div>
+    <div class="kpi-sub">{{ trips_draft }} draft{{ trips_draft|pluralize:"s" }}</div>
+  </div>
+  <div class="kpi" onclick="sendPrompt('Show me revenue breakdown')">
+    <div class="kpi-accent" style="background:var(--c-secondary)"></div>
+    <div class="kpi-label">Total bookings value</div>
+    <div class="kpi-value">
+      {% if catalogue_value %}USD {{ catalogue_value|floatformat:0 }}{% else %}—{% endif %}
+    </div>
+    <div class="kpi-sub">Sum of published final prices</div>
+  </div>
+</div>
+
+<!-- ── Main grid ── -->
+<div class="main-grid">
+
+  <!-- Left column -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+
+    <!-- Recent trips -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Recent trips</span>
+        <a class="card-action" href="{% url 'admin:core_trip_changelist' %}">View all</a>
+      </div>
+      <div class="card-body">
+        {% for trip in recent_trips %}
+        <a class="lead-row" href="{% url 'admin:core_trip_change' trip.pk %}">
+          <div class="lead-avatar"
+               style="background:var(--c-card-bg);color:var(--c-primary)">
+            {{ trip.name|slice:':2'|upper }}
+          </div>
+          <div class="lead-info">
+            <div class="lead-name">{{ trip.name }}</div>
+            <div class="lead-dest">
+              {% for d in trip.destinations.all %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% if trip.destinations.all %}&nbsp;·&nbsp;{% endif %}
+              {{ trip.duration_days }} day{{ trip.duration_days|pluralize:"s" }}
+            </div>
+          </div>
+          <div style="margin-right:8px">
+            <span class="badge badge-{{ trip.status }}">{{ trip.get_status_display }}</span>
+          </div>
+          <div class="lead-meta">
+            <div class="lead-amount">
+              {% if trip.final_price %}USD {{ trip.final_price|floatformat:0 }}{% else %}—{% endif %}
+            </div>
+            <div class="lead-time">{{ trip.updated_at|date:"d M" }}</div>
+          </div>
+        </a>
+        {% empty %}
+        <div style="padding:24px;text-align:center;color:#888780;font-size:13px">
+          No trips yet.
+          <a href="{% url 'admin:core_trip_add' %}" style="color:var(--c-primary)">Create your first one →</a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Bookings by destination bar chart -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Trips by destination</span>
+        <a class="card-action" href="{% url 'admin:core_trip_changelist' %}">Full list</a>
+      </div>
+      <div class="bar-wrap">
+        {% if dest_stats %}
+          {% for row in dest_stats %}
+          <div class="bar-row">
+            <div class="bar-label" title="{{ row.name }}">{{ row.name }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:{{ row.pct }}%;background:{% if row.pct > 60 %}var(--c-primary){% elif row.pct > 30 %}#AFA9EC{% else %}#CECBF6{% endif %}"></div>
+            </div>
+            <div class="bar-val">{{ row.count }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p style="font-size:12px;color:#888780;text-align:center;padding:8px 0">
+            Add destinations to trips to see the breakdown.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+
+  </div><!-- /left column -->
+
+  <!-- Right column -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+
+    <!-- Quick actions -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Quick actions</span>
+      </div>
+      <div class="quick-grid">
+        <a class="quick-btn" href="{% url 'admin:core_trip_add' %}">
+          <div class="quick-icon" style="background:var(--c-card-bg)">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--c-primary)" stroke-width="1.5">
+              <rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 3V2m6 1V2M2 7h12"/>
+            </svg>
+          </div>
+          <div class="quick-label">New trip</div>
+          <div class="quick-sub">Build a package</div>
+        </a>
+        <a class="quick-btn" href="{% url 'admin:core_destination_changelist' %}">
+          <div class="quick-icon" style="background:#E1F5EE">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#0F6E56" stroke-width="1.5">
+              <circle cx="8" cy="6.5" r="2.5"/><path d="M8 2a4.5 4.5 0 014.5 4.5c0 3-4.5 7.5-4.5 7.5S3.5 9.5 3.5 6.5A4.5 4.5 0 018 2z"/>
+            </svg>
+          </div>
+          <div class="quick-label">Destinations</div>
+          <div class="quick-sub">{{ destinations_count }} active</div>
+        </a>
+        <a class="quick-btn" href="{% url 'admin:core_supplier_changelist' %}">
+          <div class="quick-icon" style="background:#FAEEDA">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#854F0B" stroke-width="1.5">
+              <path d="M2 13V6l6-4 6 4v7a1 1 0 01-1 1H3a1 1 0 01-1-1z"/><path d="M6 14V9h4v5"/>
+            </svg>
+          </div>
+          <div class="quick-label">Suppliers</div>
+          <div class="quick-sub">Hotels &amp; services</div>
+        </a>
+        <a class="quick-btn" href="{% url 'admin:core_rateperiod_changelist' %}">
+          <div class="quick-icon" style="background:#FAECE7">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--c-secondary)" stroke-width="1.5">
+              <circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/>
+            </svg>
+          </div>
+          <div class="quick-label">Rate periods</div>
+          <div class="quick-sub">Prices &amp; seasons</div>
+        </a>
+      </div>
+    </div>
+
+    <!-- Stats widget (replaces response time until Sales models exist) -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Booking stats</span>
+      </div>
+      <div style="padding:16px;text-align:center">
+        <div class="metric-big">{{ trips_total }}</div>
+        <div class="metric-sub">Total trips created</div>
+        <div class="metric-row">
+          <div class="metric-cell">
+            <div class="metric-cell-val" style="color:#1D9E75">{{ trips_confirmed }}</div>
+            <div class="metric-cell-lbl">Confirmed</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-val" style="color:#EF9F27">{{ trips_draft }}</div>
+            <div class="metric-cell-lbl">Draft</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-val" style="color:var(--c-primary)">{{ destinations_count }}</div>
+            <div class="metric-cell-lbl">Destinations</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent activity (placeholder until Activity model exists) -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Recent trips updated</span>
+      </div>
+      <div class="card-body">
+        {% for trip in recent_trips %}
+        <div class="activity-row">
+          <div class="activity-dot" style="background:{% if trip.status == 'published' %}#1D9E75{% elif trip.status == 'draft' %}var(--c-accent){% else %}#ccc{% endif %}"></div>
+          <div>
+            <div class="activity-text">
+              {{ trip.get_status_display }} — {{ trip.name }}
+            </div>
+            <div class="activity-time">{{ trip.updated_at|date:"d M Y, H:i" }}</div>
+          </div>
+        </div>
+        {% empty %}
+        <div style="padding:16px;text-align:center;color:#888780;font-size:12px">No recent activity.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div><!-- /right column -->
+
+</div><!-- /main-grid -->
+
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Paquetes – {{ agency.name }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <h1 class="h2 fw-bold mb-4">Nuestros paquetes</h1>
+
+  {% if trips %}
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    {% for trip in trips %}
+    <div class="col">
+      <a href="{% url 'core:trip_detail' agency_slug=agency.slug pk=trip.pk %}" class="text-decoration-none">
+        <div class="card h-100 trip-card border-0 shadow-sm">
+          {% if trip.cover_image %}
+            <img src="{{ trip.cover_image.url }}" class="card-img-top"
+                 alt="{{ trip.name }}" style="height:200px;object-fit:cover">
+          {% else %}
+            <div class="card-img-top d-flex align-items-center justify-content-center"
+                 style="height:200px;background:var(--c-dark)">
+              <i class="bi bi-map text-white opacity-50" style="font-size:3rem"></i>
+            </div>
+          {% endif %}
+          <div class="card-body d-flex flex-column">
+            <h5 class="card-title fw-bold mb-1">{{ trip.name }}</h5>
+            {% if trip.destinations.all %}
+            <p class="text-muted small mb-2">
+              <i class="bi bi-geo-alt me-1"></i>
+              {% for d in trip.destinations.all %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            </p>
+            {% endif %}
+            <p class="card-text text-muted small flex-grow-1">{{ trip.description|truncatechars:120 }}</p>
+            <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-2">
+              <span class="text-muted small">
+                <i class="bi bi-calendar3 me-1"></i>{{ trip.duration_days }} día{{ trip.duration_days|pluralize:"s" }}
+              </span>
+              {% if trip.final_price %}
+              <span class="fw-bold" style="color:var(--c-primary)">
+                USD {{ trip.final_price|floatformat:0 }}
+              </span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-5">
+    <i class="bi bi-map" style="font-size:4rem;color:var(--c-primary);opacity:.3"></i>
+    <p class="mt-3 text-muted">No hay paquetes disponibles por el momento.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

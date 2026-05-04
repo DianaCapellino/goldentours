@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}Products – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Products</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+  <a href="{% url 'core:product_create' agency_slug=agency.slug %}" class="btn-primary-sm">+ New product</a>
+</div>
+
+<div class="card card-filters">
+  <div class="card-header">
+    <span class="card-title">Product list</span>
+    <div class="product-filters">
+      <div class="user-search-wrap">
+        <input type="text" id="prod-search" placeholder="Search…" class="user-search-input"
+               value="{{ q }}" oninput="filterProducts(this.value)">
+      </div>
+      <div class="supplier-filter-wrap">
+        <select id="dest-filter-list" class="cs-init">
+          <option value="">All destinations</option>
+          {% for d in destinations %}
+          <option value="{{ d.pk }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="supplier-filter-wrap">
+        <select id="supplier-filter" class="cs-init" onchange="applySupplierFilter(this.value)">
+          <option value="">All suppliers</option>
+          {% for s in suppliers %}
+          <option value="{{ s.pk }}" data-dest="{{ s.destination_id }}"
+                  {% if selected_supplier == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="product-table-header">
+    <span>Product</span>
+    <span>Supplier</span>
+    <span>Type</span>
+    <span>Timing</span>
+    <span>Modality</span>
+    <span class="col-center">Active</span>
+    <span></span>
+  </div>
+
+  <div id="product-list">
+    {% for prd in products %}
+    <div class="product-row" data-search="{{ prd.name|lower }} {{ prd.supplier.name|lower }}">
+
+      <div class="client-col-name">
+        <span class="client-name">{{ prd.name }}</span>
+      </div>
+
+      <div class="client-col-text">{{ prd.supplier.name }}</div>
+
+      <div class="client-col-text">
+        <span class="prod-type-pill">{{ product_types_map|get_item:prd.product_type|default:prd.product_type }}</span>
+      </div>
+
+      <div class="client-col-text">
+        {% with timing=prd.get_tour_timing %}
+        {% if timing %}
+          {% for t in timing %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+        {% endwith %}
+      </div>
+
+      <div class="client-col-text">
+        {% with modes=prd.get_service_mode %}
+        {% if modes %}
+        <div class="prod-modality-pills">
+          {% for m in modes %}
+          <span class="prod-modality-pill">
+            {% if m == 'SHARED' %}<i class="fa-solid fa-users"></i> Shared
+            {% elif m == 'PRIVATE' %}<i class="fa-solid fa-user"></i> Private
+            {% else %}{{ m }}{% endif %}
+          </span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <span class="muted">—</span>
+        {% endif %}
+        {% endwith %}
+      </div>
+
+      <div class="col-status">
+        {% if prd.active %}
+          <span class="status-dot status-active" title="Active"></span>
+        {% else %}
+          <span class="status-dot status-inactive" title="Inactive"></span>
+        {% endif %}
+      </div>
+
+      <div class="col-actions">
+        <a href="{% url 'core:product_edit' agency_slug=agency.slug product_id=prd.pk %}" class="btn-action btn-action-edit">
+          <i class="fa-regular fa-pen-to-square"></i> Edit
+        </a>
+        <form method="post" action="{% url 'core:product_delete' agency_slug=agency.slug product_id=prd.pk %}">
+          {% csrf_token %}
+          <button type="button" class="btn-action btn-action-delete"
+                  onclick="showDeleteModal(event, this, '{{ prd.name }}')">
+            <i class="fa-regular fa-trash-can"></i> Delete
+          </button>
+        </form>
+      </div>
+
+    </div>
+    {% empty %}
+    <div class="empty-state">No products yet.</div>
+    {% endfor %}
+  </div>
+
+  <div id="product-empty-search" class="empty-state" style="display:none">No products match your search.</div>
+</div>
+
+<script>
+function filterProducts(q) {
+  q = q.toLowerCase().trim();
+  let rows = document.querySelectorAll('#product-list .product-row');
+  let visible = 0;
+  rows.forEach(r => {
+    const match = !q || r.dataset.search.includes(q);
+    r.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('product-empty-search').style.display = (visible === 0 && q) ? '' : 'none';
+}
+
+function applySupplierFilter(val) {
+  const url = new URL(window.location.href);
+  if (val) {
+    url.searchParams.set('supplier', val);
+  } else {
+    url.searchParams.delete('supplier');
+  }
+  window.location.href = url.toString();
+}
+
+function filterSupplierByDest(destId) {
+  const supplierSel = document.getElementById('supplier-filter');
+  if (!supplierSel) return;
+  const wrap = supplierSel.closest('.cs-wrap');
+  if (!wrap) return;
+
+  wrap.querySelectorAll('.cs-opt').forEach(function(opt) {
+    const optDest = opt.dataset.dest || '';
+    opt.style.display = (!destId || !optDest || optDest === destId) ? '' : 'none';
+  });
+
+  // If selected supplier is now hidden, reset and reload without supplier param
+  const selected = wrap.querySelector('.cs-opt.cs-selected');
+  if (selected && selected.style.display === 'none') {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('supplier');
+    window.location.href = url.toString();
+  }
+}
+
+window.addEventListener('load', function() {
+  const destSel = document.getElementById('dest-filter-list');
+
+  // Pre-select destination based on current supplier param
+  const supplierSel = document.getElementById('supplier-filter');
+  if (destSel && supplierSel && supplierSel.value) {
+    const selOpt = supplierSel.querySelector('option[value="' + supplierSel.value + '"]');
+    if (selOpt && selOpt.dataset.dest) {
+      destSel.value = selOpt.dataset.dest;
+      destSel.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+  }
+
+  if (destSel) {
+    destSel.addEventListener('change', function() {
+      filterSupplierByDest(this.value);
+    });
+    filterSupplierByDest(destSel.value);
+  }
+});
+
+// Init search from URL param on load
+(function(){
+  const q = new URLSearchParams(window.location.search).get('q') || '';
+  if (q) filterProducts(q);
+})();
+</script>
+{% endblock %}

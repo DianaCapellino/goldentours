@@ -1,0 +1,331 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Panel – {{ agency.name }}{% endblock %}</title>
+
+  {# Inject agency colors before the stylesheet so var() works #}
+  {% if agency %}
+  <style>
+    :root {
+      --c-primary:   {{ agency.color_primary }};
+      --c-secondary: {{ agency.color_secondary }};
+      --c-accent:    {{ agency.color_accent }};
+      --c-dark:      {{ agency.color_dark }};
+      --c-card-bg:   {{ agency.color_card_bg }};
+    }
+  </style>
+  {% endif %}
+
+  <link rel="icon" href="{% static 'goldendot.ico' %}" type="image/x-icon">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'css/admin_dashboard.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Navbar ── -->
+  <nav class="navbar">
+    <a class="nav-brand" href="{% url 'core:agency_dashboard' agency_slug=agency.slug %}">
+      <img src="{% static 'dot_logo.png' %}" alt="DOT" height="28">
+      {{ agency.name }}
+    </a>
+
+    <div class="nav-items">
+
+      {% if nav_perms.trips %}
+      <div class="nav-item">
+        <button class="nav-btn" onclick="toggleDrop('d2',this)">
+          Trips
+          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1l4 4 4-4"/></svg>
+        </button>
+        <div class="dropdown" id="d2">
+          <a href="{% url 'admin:core_trip_changelist' %}">All trips</a>
+          <a href="{% url 'admin:core_trip_add' %}">New trip</a>
+          <div class="dropdown-divider"></div>
+          <a href="#">Admin</a>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if nav_perms.products %}
+      <div class="nav-item">
+        <button class="nav-btn" onclick="toggleDrop('d1',this)">
+          Products
+          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1l4 4 4-4"/></svg>
+        </button>
+        <div class="dropdown" id="d1">
+          <a href="{% url 'core:destination_list' agency_slug=agency.slug %}">Destinations</a>
+          <a href="{% url 'core:supplier_list' agency_slug=agency.slug %}">Suppliers</a>
+          <a href="{% url 'core:product_list' agency_slug=agency.slug %}">Products</a>
+          <a href="{% url 'core:rate_list' agency_slug=agency.slug %}">Rates</a>
+          <div class="dropdown-divider"></div>
+          <a href="{% url 'admin:core_destination_changelist' %}">Catalogue</a>
+          <a href="{% url 'admin:core_destination_changelist' %}">Admin</a>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if nav_perms.finance %}
+      <div class="nav-item">
+        <button class="nav-btn" onclick="toggleDrop('d3',this)">
+          Finance
+          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1l4 4 4-4"/></svg>
+        </button>
+        <div class="dropdown" id="d3">
+          <a href="{% url 'core:client_list' agency_slug=agency.slug %}">Clients</a>
+          <a href="{% url 'core:supplier_list' agency_slug=agency.slug %}">Suppliers</a>
+          <div class="dropdown-divider"></div>
+          <a href="#">All transactions</a>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if nav_perms.reports %}
+      <div class="nav-item">
+        <button class="nav-btn" onclick="toggleDrop('d4',this)">
+          Reports
+          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1l4 4 4-4"/></svg>
+        </button>
+        <div class="dropdown" id="d4">
+          <a href="#">Statistics</a>
+          <a href="#">Quality</a>
+          <div class="dropdown-divider"></div>
+          <a href="#">Admin</a>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if nav_perms.settings %}
+      <div class="nav-item">
+        <button class="nav-btn" onclick="toggleDrop('d5',this)">
+          Settings
+          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1l4 4 4-4"/></svg>
+        </button>
+        <div class="dropdown" id="d5">
+          <a href="{% url 'core:agency_profile' agency_slug=agency.slug %}">Agency profile</a>
+          <a href="{% url 'core:preferences' agency_slug=agency.slug %}">Preferences</a>
+          {% if request.user.can_manage_users or request.user.is_agency_admin or request.user.is_superuser %}
+          <a href="{% url 'core:user_list' agency_slug=agency.slug %}">Users</a>
+          {% else %}
+          <span class="dropdown-item-disabled">Users</span>
+          {% endif %}
+          <div class="dropdown-divider"></div>
+          <a href="/admin/">Admin</a>
+        </div>
+      </div>
+      {% endif %}
+
+    </div><!-- /nav-items -->
+
+    <div class="nav-right">
+      <div class="notif">
+        <svg class="notif-icon" viewBox="0 0 20 20" fill="none" stroke="#CECBF6" stroke-width="1.5">
+          <path d="M10 2a6 6 0 00-6 6v3l-1.5 2.5h15L16 11V8a6 6 0 00-6-6z"/>
+          <path d="M8.5 17a1.5 1.5 0 003 0"/>
+        </svg>
+        <div class="notif-dot"></div>
+      </div>
+      <div class="nav-avatar" onclick="toggleAvatarDrop()">
+        {{ request.user.username }}
+        <div class="avatar-dropdown" id="avatar-drop">
+          <span class="avatar-drop-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+          <div class="dropdown-divider"></div>
+          <form method="post" action="{% url 'core:logout' agency_slug=agency.slug %}">
+            {% csrf_token %}
+            <button type="submit" class="avatar-logout-btn">Log out</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </nav><!-- /navbar -->
+
+  <!-- ── Page content ── -->
+  <div class="page">
+    {% block page_content %}{% endblock %}
+  </div>
+
+</div><!-- /app -->
+
+<!-- ── Delete modal ── -->
+<div class="modal-backdrop" id="delete-modal" onclick="closeDeleteModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">Deleting <span id="modal-title-name"></span></div>
+    <div class="modal-body">Are you sure you want to delete <strong id="modal-body-name"></strong>?</div>
+    <div class="modal-actions">
+      <button class="btn-secondary-sm" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn-danger" id="modal-confirm-btn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleDrop(id, btn) {
+  document.querySelectorAll('.dropdown').forEach(d => {
+    if (d.id !== id) d.classList.remove('open');
+  });
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b !== btn) b.classList.remove('active');
+  });
+  const drop = document.getElementById(id);
+  const isOpen = drop.classList.toggle('open');
+  btn.classList.toggle('active', isOpen);
+}
+function toggleAvatarDrop() {
+  document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('open'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('avatar-drop').classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.nav-item') && !e.target.closest('.nav-avatar')) {
+    document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('open'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('avatar-drop').classList.remove('open');
+  }
+});
+// Placeholder for future AI assistant integration
+function sendPrompt(prompt) { console.log('AI prompt:', prompt); }
+
+// Delete modal
+var _deleteForm = null;
+function showDeleteModal(event, btn, name) {
+  event.preventDefault();
+  _deleteForm = btn.closest('form');
+  document.getElementById('modal-title-name').textContent = name;
+  document.getElementById('modal-body-name').textContent = name;
+  document.getElementById('modal-confirm-btn').onclick = function() { _deleteForm.submit(); };
+  document.getElementById('delete-modal').classList.add('open');
+}
+function closeDeleteModal() {
+  document.getElementById('delete-modal').classList.remove('open');
+  _deleteForm = null;
+}
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('delete-modal').classList.contains('open')) {
+    closeDeleteModal();
+    return;
+  }
+  var cancel = document.querySelector('.btn-secondary-sm[href], .js-cancel[href]');
+  if (cancel) { window.location.href = cancel.href; }
+});
+</script>
+{% block extra_js %}{% endblock %}
+<script>
+(function(){
+  function initCS(sel){
+    if(sel.dataset.csInit) return;
+    sel.dataset.csInit='1';
+
+    const wrap=document.createElement('div');
+    wrap.className='cs-wrap';
+    sel.classList.forEach(c=>{ if(c!=='cs-init') wrap.classList.add(c); });
+    wrap.classList.add('cs-wrap');
+    if(sel.style.cssText) wrap.setAttribute('style', sel.style.cssText);
+
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.style.cssText='position:absolute;opacity:0;width:0;height:0;pointer-events:none';
+    sel.tabIndex=-1;
+
+    const trigger=document.createElement('div');
+    trigger.className='cs-trigger';
+    trigger.tabIndex=0;
+    const list=document.createElement('div');
+    list.className='cs-list';
+
+    function buildOpts(){
+      list.innerHTML='';
+      Array.from(sel.options).forEach(opt=>{
+        const item=document.createElement('div');
+        item.className='cs-opt'+(opt.value===''?' cs-placeholder-opt':'')+(opt.selected?' cs-selected':'');
+        item.textContent=opt.text;
+        item.dataset.value=opt.value;
+        Object.keys(opt.dataset).forEach(k=>{ if(k!=='value') item.dataset[k]=opt.dataset[k]; });
+        item.addEventListener('mousedown', e=>{
+          e.preventDefault();
+          sel.value=opt.value;
+          sel.dispatchEvent(new Event('change',{bubbles:true}));
+          sync();
+          close();
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function sync(){
+      const cur=sel.options[sel.selectedIndex];
+      trigger.textContent=cur?cur.text:'';
+      trigger.classList.toggle('cs-placeholder', !cur||!cur.value);
+      list.querySelectorAll('.cs-opt').forEach((item,i)=>{
+        item.classList.toggle('cs-selected', !!sel.options[i]&&sel.options[i].selected);
+      });
+    }
+
+    function open(){
+      document.querySelectorAll('.cs-list.open').forEach(l=>{
+        l.classList.remove('open','cs-up');
+        l.parentNode.querySelector('.cs-trigger')?.classList.remove('open');
+      });
+      // measure available space below vs above
+      const rect=trigger.getBoundingClientRect();
+      const spaceBelow=window.innerHeight-rect.bottom;
+      const listH=Math.min(list.scrollHeight||220, 220);
+      if(spaceBelow<listH+8 && rect.top>listH+8){
+        list.classList.add('cs-up');
+      } else {
+        list.classList.remove('cs-up');
+      }
+      list.classList.add('open');
+      trigger.classList.add('open');
+    }
+    function close(){
+      list.classList.remove('open','cs-up');
+      trigger.classList.remove('open');
+    }
+
+    trigger.addEventListener('click', e=>{ e.stopPropagation(); list.classList.contains('open')?close():open(); });
+    trigger.addEventListener('keydown', e=>{
+      if(e.key==='Enter'||e.key===' '){
+        e.preventDefault();
+        list.classList.contains('open')?close():open();
+      } else if(e.key==='Escape'){
+        close();
+      } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault();
+        const opts=Array.from(list.querySelectorAll('.cs-opt')).filter(o=>o.style.display!=='none');
+        const cur=opts.findIndex(o=>o.classList.contains('cs-selected'));
+        const next=e.key==='ArrowDown'?Math.min(cur+1,opts.length-1):Math.max(cur-1,0);
+        if(opts[next]){ opts[next].dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); }
+        if(!list.classList.contains('open')) open();
+      }
+    });
+    sel.addEventListener('change', sync);
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(list);
+    buildOpts();
+    sync();
+  }
+
+  function initAll(){
+    document.querySelectorAll('select:not([multiple]):not([data-cs-init])').forEach(initCS);
+  }
+
+  document.addEventListener('DOMContentLoaded', initAll);
+  document.addEventListener('click', ()=>{
+    document.querySelectorAll('.cs-list.open').forEach(l=>{
+      l.classList.remove('open','cs-up');
+      l.parentNode.querySelector('.cs-trigger')?.classList.remove('open');
+    });
+  });
+
+  // Re-init after any click that might reveal new selects (eg. edit rows in preferences)
+  document.addEventListener('click', ()=>setTimeout(initAll, 50));
+})();
+</script>
+</body>
+</html>

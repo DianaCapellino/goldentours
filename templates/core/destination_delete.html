@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Delete destination – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Delete destination</div>
+    <div class="page-date"><a href="{% url 'core:destination_list' agency_slug=agency.slug %}" class="back-link">← Back to destinations</a></div>
+  </div>
+</div>
+
+{% if error %}
+<div class="form-error">{{ error }}</div>
+{% endif %}
+
+{% if suppliers %}
+<!-- ── Has suppliers: must reassign first ── -->
+<div class="card dest-delete-card">
+  <div class="card-header">
+    <span class="card-title">
+      <i class="fa-solid fa-triangle-exclamation" style="color:#C8901E;margin-right:6px"></i>
+      "{{ dest.name }}" has {{ suppliers|length }} supplier{{ suppliers|length|pluralize }}
+    </span>
+  </div>
+  <div class="card-body" style="padding:16px">
+    <p style="font-size:13px;color:#666;margin-bottom:16px">
+      This destination cannot be deleted while it has suppliers linked to it.
+      Move all suppliers to another destination first, then the destination will be deleted automatically.
+    </p>
+
+    <!-- Supplier list -->
+    <div class="dest-supplier-list">
+      {% for s in suppliers %}
+      <div class="dest-supplier-row">
+        <div class="dest-supplier-info">
+          {% if s.logo %}
+          <img src="{{ s.logo.url }}" class="supplier-thumb" alt="">
+          {% else %}
+          <div class="supplier-thumb-placeholder"><i class="fa-regular fa-building"></i></div>
+          {% endif %}
+          <div>
+            <span class="dest-supplier-name">{{ s.name }}</span>
+            {% if s.code %}<span class="client-tp-id">{{ s.code }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="dest-supplier-meta">
+          {% with svc_count=s.services.count %}
+          {% if svc_count %}
+          <span class="dest-service-badge">{{ svc_count }} service{{ svc_count|pluralize }}</span>
+          {% endif %}
+          {% endwith %}
+          {% if s.is_hotel %}<span class="dest-service-badge dest-hotel-badge">Hotel</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Move form -->
+    {% if other_dests %}
+    <form method="post" class="dest-move-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="move">
+      <div class="dest-move-row">
+        <label style="font-size:13px;font-weight:500;color:var(--c-dark);white-space:nowrap">Move all to:</label>
+        <select name="target_dest" required class="dest-move-select">
+          <option value="">— select destination —</option>
+          {% for d in other_dests %}
+          <option value="{{ d.pk }}">{{ d.name }} ({{ d.code }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn-danger" onclick="return confirm('Move all {{ suppliers|length }} supplier(s) and delete {{ dest.name }}?')">
+          Move &amp; delete
+        </button>
+        <a href="{% url 'core:destination_list' agency_slug=agency.slug %}" class="btn-secondary-sm">Cancel</a>
+      </div>
+    </form>
+    {% else %}
+    <p style="font-size:13px;color:#c0392b;margin-top:16px">
+      <i class="fa-solid fa-circle-xmark"></i>
+      There are no other destinations to move suppliers to. Create another destination first.
+    </p>
+    <div style="margin-top:12px">
+      <a href="{% url 'core:destination_list' agency_slug=agency.slug %}" class="btn-secondary-sm">Back to list</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<!-- ── No suppliers: simple confirm ── -->
+<div class="card dest-delete-card">
+  <div class="card-header">
+    <span class="card-title">Confirm deletion</span>
+  </div>
+  <div class="card-body" style="padding:20px">
+    <p style="font-size:14px;color:var(--c-dark);margin-bottom:20px">
+      Are you sure you want to delete <strong>{{ dest.name }} ({{ dest.code }})</strong>?
+      This action cannot be undone.
+    </p>
+    <form method="post" style="display:flex;gap:10px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="delete">
+      <a href="{% url 'core:destination_list' agency_slug=agency.slug %}" class="btn-secondary-sm">Cancel</a>
+      <button type="submit" class="btn-danger">Delete</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load viajes_tags %}
+{% block title %}{{ trip.name }} – {{ agency.name }}{% endblock %}
+
+{% block content %}
+<!-- Cover hero -->
+<div class="position-relative mb-5" style="height:380px;overflow:hidden">
+  {% if trip.cover_image %}
+    <img src="{{ trip.cover_image.url }}" alt="{{ trip.name }}"
+         style="width:100%;height:100%;object-fit:cover">
+  {% else %}
+    <div style="width:100%;height:100%;background:var(--c-dark)"></div>
+  {% endif %}
+  <div class="position-absolute bottom-0 start-0 w-100 p-4"
+       style="background:linear-gradient(transparent,rgba(0,0,0,.72))">
+    <div class="container">
+      <h1 class="text-white fw-bold display-6 mb-1">{{ trip.name }}</h1>
+      <p class="text-white-50 mb-0 small">
+        <i class="bi bi-calendar3 me-1"></i>{{ trip.duration_days }} día{{ trip.duration_days|pluralize:"s" }}
+        {% if trip.destinations.all %}
+          &nbsp;·&nbsp;<i class="bi bi-geo-alt me-1"></i>
+          {% for d in trip.destinations.all %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="container pb-5">
+  <div class="row g-5">
+
+    <!-- Left: description + itinerary -->
+    <div class="col-lg-8">
+      {% if trip.description %}
+      <p class="lead mb-4">{{ trip.description }}</p>
+      {% endif %}
+
+      <h2 class="h4 fw-bold mb-3">Itinerario</h2>
+
+      <div class="accordion" id="itinerary">
+        {% for day in trip.days.all %}
+        <div class="accordion-item border-0 mb-2 shadow-sm rounded">
+          <h2 class="accordion-header" id="heading{{ day.day_number }}">
+            <button class="accordion-button rounded {% if not forloop.first %}collapsed{% endif %}"
+                    type="button" data-bs-toggle="collapse"
+                    data-bs-target="#day{{ day.day_number }}"
+                    aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}"
+                    aria-controls="day{{ day.day_number }}">
+              <span class="badge me-2 text-white" style="background:var(--c-primary)">
+                Día {{ day.day_number }}
+              </span>
+              <span class="fw-semibold">
+                {% if day.title %}{{ day.title }}
+                {% elif day.destination %}{{ day.destination.name }}
+                {% else %}Día {{ day.day_number }}{% endif %}
+              </span>
+            </button>
+          </h2>
+          <div id="day{{ day.day_number }}"
+               class="accordion-collapse collapse {% if forloop.first %}show{% endif %}"
+               aria-labelledby="heading{{ day.day_number }}"
+               data-bs-parent="#itinerary">
+            <div class="accordion-body">
+              {% if day.description %}
+              <p class="text-muted mb-3">{{ day.description }}</p>
+              {% endif %}
+
+              {% if day.items.all %}
+              <ul class="list-unstyled mb-0">
+                {% for item in day.items.all %}
+                <li class="d-flex align-items-start gap-2 mb-2 {% if not item.included %}opacity-50{% endif %}">
+                  <i class="bi {{ item.service_type|service_icon }} mt-1 flex-shrink-0"
+                     style="color:var(--c-primary)"></i>
+                  <div class="flex-grow-1">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      <span class="{% if item.included %}fw-semibold{% endif %}">{{ item.name }}</span>
+                      {% if not item.included %}
+                        <span class="badge bg-secondary" style="font-size:.7em">Opcional</span>
+                      {% endif %}
+                    </div>
+                    {% if item.description %}
+                    <p class="text-muted small mb-0">{{ item.description }}</p>
+                    {% endif %}
+                  </div>
+                </li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-muted">El itinerario estará disponible próximamente.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Right: price card -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm sticky-top" style="top:1.5rem">
+        <div class="card-body p-4">
+          {% if trip.final_price %}
+          <p class="text-muted small text-center mb-1">Precio por persona desde</p>
+          <p class="display-5 fw-bold text-center mb-0" style="color:var(--c-primary)">
+            USD {{ trip.final_price|floatformat:0 }}
+          </p>
+          <hr>
+          {% endif %}
+          <ul class="list-unstyled small mb-3">
+            <li class="mb-2">
+              <i class="bi bi-calendar3 me-2 text-muted"></i>
+              {{ trip.duration_days }} día{{ trip.duration_days|pluralize:"s" }}
+            </li>
+            {% for d in trip.destinations.all %}
+            <li class="mb-2">
+              <i class="bi bi-geo-alt me-2 text-muted"></i>{{ d.name }}
+            </li>
+            {% endfor %}
+          </ul>
+          <a href="mailto:?subject=Consulta: {{ trip.name }}"
+             class="btn btn-lg w-100 text-white"
+             style="background:var(--c-primary)">
+            <i class="bi bi-envelope me-1"></i>Consultar disponibilidad
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

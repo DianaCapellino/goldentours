@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{% if target_dest %}Edit{% else %}New{% endif %} destination – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if target_dest %}Edit destination{% else %}New destination{% endif %}</div>
+    <div class="page-date"><a href="{% url 'core:destination_list' agency_slug=agency.slug %}" class="back-link">← Back to destinations</a></div>
+  </div>
+</div>
+
+{% if error %}
+<div class="form-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="user-form-grid">
+  {% csrf_token %}
+
+  <!-- ── Identity ── -->
+  <div class="form-card">
+    <div class="form-card-title">Identity</div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Name <span class="required">*</span></label>
+        <input type="text" name="name" value="{{ target_dest.name|default:'' }}" required autofocus>
+      </div>
+      <div class="form-group">
+        <label>Code <span class="required">*</span> <span class="hint">(3 chars)</span></label>
+        <input type="text" name="code" value="{{ target_dest.code|default:'' }}" maxlength="3" required style="text-transform:uppercase">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Description</label>
+      <textarea name="description" rows="4" class="form-textarea">{{ target_dest.description|default:'' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Configuration ── -->
+  <div class="form-card">
+    <div class="form-card-title">Configuration</div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Min nights</label>
+        <input type="number" name="min_nights" value="{{ target_dest.min_nights|default:1 }}" min="1">
+      </div>
+      <div class="form-group">
+        <label>Max nights</label>
+        <input type="number" name="max_nights" value="{{ target_dest.max_nights|default:7 }}" min="1">
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Accommodation margin %</label>
+        <input type="number" name="margin_accommodation" value="{{ target_dest.margin_accommodation|default:25 }}" step="0.5" min="0">
+      </div>
+      <div class="form-group">
+        <label>Services margin %</label>
+        <input type="number" name="margin_services" value="{{ target_dest.margin_services|default:30 }}" step="0.5" min="0">
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Characteristics ── -->
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Characteristics</div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Attractions</label>
+        <div class="dept-check-group">
+          {% for val, label in attractions %}
+          <label class="dept-check-label">
+            <input type="checkbox" name="attractions" value="{{ val }}"
+              {% if val in dest_attractions %}checked{% endif %}>
+            <span class="dept-check-pill">{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Interests</label>
+        <div class="dept-check-group">
+          {% for val, label in interests %}
+          <label class="dept-check-label">
+            <input type="checkbox" name="interests" value="{{ val }}"
+              {% if val in dest_interests %}checked{% endif %}>
+            <span class="dept-check-pill">{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Photos ── -->
+  <div class="form-card form-card-full">
+    <div class="form-card-title">Photos</div>
+    <div class="hotel-photos-grid dest-photos-grid">
+      {% for photo_num, photo_obj in dest_photos %}
+      <div class="form-group">
+        <label>Photo {{ photo_num }}</label>
+        <div class="hotel-photo-zone" onclick="document.getElementById('dest-photo-{{ photo_num }}').click()">
+          {% if photo_obj %}
+          <img id="dest-photo-preview-{{ photo_num }}" src="{{ photo_obj.url }}" alt="">
+          <div class="hotel-photo-placeholder" style="display:none"><i class="fa-regular fa-image"></i></div>
+          {% else %}
+          <img id="dest-photo-preview-{{ photo_num }}" src="" alt="" style="display:none">
+          <div class="hotel-photo-placeholder"><i class="fa-regular fa-image"></i></div>
+          {% endif %}
+          <span class="logo-upload-hint">Click to upload</span>
+        </div>
+        <input type="file" name="photo{{ photo_num }}" id="dest-photo-{{ photo_num }}" accept="image/*" style="display:none"
+               onchange="previewDestPhoto(this, {{ photo_num }})">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'core:destination_list' agency_slug=agency.slug %}" class="btn-secondary-sm js-cancel">Cancel</a>
+    <button type="submit" class="btn-primary-sm">{% if target_dest %}Save changes{% else %}Create destination{% endif %}</button>
+  </div>
+</form>
+
+<script>
+function previewDestPhoto(input, idx) {
+  if (!input.files || !input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('dest-photo-preview-' + idx);
+    const ph = input.closest('.hotel-photo-zone').querySelector('.hotel-photo-placeholder');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (ph) ph.style.display = 'none';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+</script>
+{% endblock %}

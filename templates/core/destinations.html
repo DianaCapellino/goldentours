@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}Destinations – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Destinations</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+  <a href="{% url 'core:destination_create' agency_slug=agency.slug %}" class="btn-primary-sm">+ New destination</a>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Destination list</span>
+    <div class="user-search-wrap">
+      <input type="text" id="dest-search" placeholder="Search…" class="user-search-input" oninput="filterDests(this.value)">
+    </div>
+  </div>
+
+  <div class="dest-table-header">
+    <span>Code</span>
+    <span>Name</span>
+    <span>Nights</span>
+    <span>Attractions</span>
+    <span>Interests</span>
+    <span></span>
+  </div>
+
+  <div id="dest-list">
+    {% for d in destinations %}
+    <div class="dest-row" data-search="{{ d.name|lower }} {{ d.code|lower }}">
+      <div class="dest-col-code">{{ d.code }}</div>
+      <div class="dest-col-name">{{ d.name }}</div>
+      <div class="dest-col-text">{{ d.min_nights }}–{{ d.max_nights }}n</div>
+      <div class="dest-pills-cell">
+        {% for val in d.get_attractions %}
+        <span class="dest-attr-pill">{{ attractions_map|get_item:val }}</span>
+        {% empty %}<span class="muted">—</span>
+        {% endfor %}
+      </div>
+      <div class="dest-pills-cell">
+        {% for val in d.get_interests %}
+        <span class="dest-int-pill">{{ interests_map|get_item:val }}</span>
+        {% empty %}<span class="muted">—</span>
+        {% endfor %}
+      </div>
+      <div class="col-actions">
+        <a href="{% url 'core:destination_edit' agency_slug=agency.slug dest_id=d.pk %}" class="btn-action btn-action-edit">
+          <i class="fa-regular fa-pen-to-square"></i> Edit
+        </a>
+        <a href="{% url 'core:destination_delete' agency_slug=agency.slug dest_id=d.pk %}" class="btn-action btn-action-delete">
+          <i class="fa-regular fa-trash-can"></i> Delete
+        </a>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state">No destinations yet.</div>
+    {% endfor %}
+  </div>
+
+  <div id="dest-empty-search" class="empty-state" style="display:none">No destinations match your search.</div>
+</div>
+
+<script>
+function filterDests(q) {
+  q = q.toLowerCase().trim();
+  let rows = document.querySelectorAll('#dest-list .dest-row');
+  let visible = 0;
+  rows.forEach(r => {
+    const match = !q || r.dataset.search.includes(q);
+    r.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('dest-empty-search').style.display = (visible === 0 && q) ? '' : 'none';
+}
+</script>
+{% endblock %}

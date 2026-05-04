@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Agency profile – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Agency profile</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="user-form-grid">
+  {% csrf_token %}
+
+  <!-- ── Agency info ── -->
+  <div class="form-card">
+    <div class="form-card-title">Agency info</div>
+
+    <div class="form-group">
+      <label>Agency name <span class="required">*</span></label>
+      <input type="text" name="name" value="{{ agency.name }}" required>
+    </div>
+
+    <div class="form-group">
+      <label>Logo</label>
+      <div class="logo-upload-zone" id="logo-zone" onclick="document.getElementById('logo-input').click()">
+        {% if agency.logo %}
+        <img id="logo-preview-img" src="{{ agency.logo.url }}" alt="Logo">
+        <div class="logo-placeholder" style="display:none">
+          <i class="fa-regular fa-image"></i>
+          <span>Your logo here</span>
+        </div>
+        {% else %}
+        <img id="logo-preview-img" src="" alt="Logo" style="display:none">
+        <div class="logo-placeholder">
+          <i class="fa-regular fa-image"></i>
+          <span>Your logo here</span>
+        </div>
+        {% endif %}
+        <span class="logo-upload-hint">Click to upload</span>
+      </div>
+      <input type="file" name="logo" id="logo-input" accept="image/*" style="display:none">
+    </div>
+  </div>
+
+  <!-- ── Theme & colors ── -->
+  <div class="form-card">
+    <div class="form-card-title">Theme & colors</div>
+
+    <div class="form-group">
+      <label>Theme preset</label>
+      <select name="theme" id="theme-select">
+        {% for value, label in themes %}
+        <option value="{{ value }}" {% if agency.theme == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Color palette</label>
+      <div class="color-palette-grid">
+        <div class="color-field">
+          <input type="color" name="color_primary" id="cp-primary" value="{{ agency.color_primary }}">
+          <span>Primary</span>
+        </div>
+        <div class="color-field">
+          <input type="color" name="color_secondary" id="cp-secondary" value="{{ agency.color_secondary }}">
+          <span>Secondary</span>
+        </div>
+        <div class="color-field">
+          <input type="color" name="color_accent" id="cp-accent" value="{{ agency.color_accent }}">
+          <span>Accent</span>
+        </div>
+        <div class="color-field">
+          <input type="color" name="color_dark" id="cp-dark" value="{{ agency.color_dark }}">
+          <span>Dark</span>
+        </div>
+        <div class="color-field">
+          <input type="color" name="color_card_bg" id="cp-card-bg" value="{{ agency.color_card_bg }}">
+          <span>Card BG</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Preview</label>
+      <div class="color-preview-bar">
+        <div class="color-preview-swatch" id="prev-primary" style="background:{{ agency.color_primary }}" title="Primary"></div>
+        <div class="color-preview-swatch" id="prev-secondary" style="background:{{ agency.color_secondary }}" title="Secondary"></div>
+        <div class="color-preview-swatch" id="prev-accent" style="background:{{ agency.color_accent }}" title="Accent"></div>
+        <div class="color-preview-swatch" id="prev-dark" style="background:{{ agency.color_dark }}" title="Dark"></div>
+        <div class="color-preview-swatch" id="prev-card-bg" style="background:{{ agency.color_card_bg }}" title="Card BG"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'core:agency_dashboard' agency_slug=agency.slug %}" class="btn-secondary-sm js-cancel">Cancel</a>
+    <button type="submit" class="btn-primary-sm">Save changes</button>
+  </div>
+</form>
+
+<script>
+const THEME_PRESETS = {
+  premium:   { color_primary:'#6B2737', color_secondary:'#8A7020', color_accent:'#FFEE00', color_dark:'#1A0A00', color_card_bg:'#F5ECD7' },
+  sea:       { color_primary:'#1D9E75', color_secondary:'#378ADD', color_accent:'#EF9F27', color_dark:'#085041', color_card_bg:'#E1F5EE' },
+  adventure: { color_primary:'#639922', color_secondary:'#BA7517', color_accent:'#D85A30', color_dark:'#173404', color_card_bg:'#EAF3DE' },
+  classic:   { color_primary:'#1C4E8A', color_secondary:'#2A7A57', color_accent:'#C8901E', color_dark:'#0D2A45', color_card_bg:'#EDF3FA' },
+};
+
+
+const COLOR_FIELDS = [
+  { field:'color_primary',   inputId:'cp-primary',   previewId:'prev-primary'   },
+  { field:'color_secondary', inputId:'cp-secondary', previewId:'prev-secondary' },
+  { field:'color_accent',    inputId:'cp-accent',    previewId:'prev-accent'    },
+  { field:'color_dark',      inputId:'cp-dark',      previewId:'prev-dark'      },
+  { field:'color_card_bg',   inputId:'cp-card-bg',   previewId:'prev-card-bg'   },
+];
+
+// Color pickers → preview bar (manual change)
+COLOR_FIELDS.forEach(({ inputId, previewId }) => {
+  const input = document.getElementById(inputId);
+  const swatch = document.getElementById(previewId);
+  input.addEventListener('input', () => { swatch.style.background = input.value; });
+});
+
+// Theme select → fill all pickers + preview
+document.getElementById('theme-select').addEventListener('change', function () {
+  const preset = THEME_PRESETS[this.value];
+  if (!preset) return;
+  COLOR_FIELDS.forEach(({ field, inputId, previewId }) => {
+    const val = preset[field];
+    document.getElementById(inputId).value = val;
+    document.getElementById(previewId).style.background = val;
+  });
+});
+
+// Logo file picker → instant preview
+document.getElementById('logo-input').addEventListener('change', function () {
+  if (!this.files || !this.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('logo-preview-img');
+    const placeholder = document.querySelector('#logo-zone .logo-placeholder');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (placeholder) placeholder.style.display = 'none';
+  };
+  reader.readAsDataURL(this.files[0]);
+});
+</script>
+{% endblock %}

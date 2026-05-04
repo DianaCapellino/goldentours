@@ -1,0 +1,117 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar – {{ request.agency.name }}</title>
+  <link rel="icon" href="{% static 'goldendot.ico' %}" type="image/x-icon">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: {{ request.agency.color_dark }};
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .login-card {
+      background: color-mix(in srgb, {{ request.agency.color_dark }} 60%, black);
+      border: .5px solid rgba(255,255,255,.1);
+      border-radius: 16px;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 380px;
+    }
+
+    .login-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+    .login-logo img { height: 40px; mix-blend-mode: screen; }
+    .login-logo span {
+      font-size: 20px;
+      font-weight: 600;
+      color: {{ request.agency.color_accent }};
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: {{ request.agency.color_card_bg }};
+      margin-bottom: 6px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      background: {{ request.agency.color_dark }};
+      border: .5px solid rgba(255,255,255,.15);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      color: {{ request.agency.color_card_bg }};
+      outline: none;
+      transition: border-color .15s;
+      margin-bottom: 18px;
+    }
+    input:focus { border-color: {{ request.agency.color_accent }}; }
+
+    button[type="submit"] {
+      width: 100%;
+      background: {{ request.agency.color_accent }};
+      color: {{ request.agency.color_dark }};
+      border: none;
+      border-radius: 8px;
+      padding: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s;
+      margin-top: 4px;
+    }
+    button[type="submit"]:hover { opacity: .88; }
+
+    .error {
+      background: rgba(255, 80, 80, .12);
+      border: .5px solid rgba(255, 80, 80, .3);
+      border-radius: 8px;
+      color: #ffaaaa;
+      font-size: 13px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-logo">
+      <img src="{% static 'dot_logo.png' %}" alt="DOT">
+      <span>{{ request.agency.name }}</span>
+    </div>
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <label for="id_username">Usuario</label>
+      <input type="text" id="id_username" name="username" autofocus autocomplete="username">
+
+      <label for="id_password">Contraseña</label>
+      <input type="password" id="id_password" name="password" autocomplete="current-password">
+
+      <button type="submit">Ingresar</button>
+    </form>
+  </div>
+</body>
+</html>

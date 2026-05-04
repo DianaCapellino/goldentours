@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}Users – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Users</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+  <a href="{% url 'core:user_create' agency_slug=agency.slug %}" class="btn-primary-sm">+ New user</a>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Team members</span>
+    <div class="user-search-wrap">
+      <input type="text" id="user-search" placeholder="Search…" class="user-search-input" oninput="filterUsers(this.value)">
+    </div>
+  </div>
+
+  <!-- Table header -->
+  <div class="user-table-header">
+    <span class="col-user">User</span>
+    <span class="col-dept">Department</span>
+    <span class="col-perms">Permissions</span>
+    <span class="col-status">Active</span>
+    <span class="col-actions"></span>
+  </div>
+
+  <div id="user-list">
+    {% for u in users %}
+    <div class="user-row" data-search="{{ u.get_full_name|lower }} {{ u.username|lower }} {% for d in u.departments.all %}{{ d.name|lower }} {% endfor %}">
+
+      <div class="col-user">
+        <div class="user-avatar" data-color="{{ u.color }}">{{ u.username }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ u.get_full_name|default:u.username }}</div>
+        </div>
+      </div>
+
+      <div class="col-dept">
+        {% for dept in u.departments.all %}
+          <span class="user-dept-text">{{ dept.name }}</span>{% if not forloop.last %}, {% endif %}
+        {% empty %}
+          <span class="user-dept-text">—</span>
+        {% endfor %}
+      </div>
+
+      <div class="col-perms">
+        {% with pm=u.perm_map %}
+        {% for section, label in sections %}
+          {% with p=pm|get_item:section %}
+          {% if p.can_edit %}
+            <span class="perm-tag perm-tag-edit" title="Can edit">{{ label }}</span>
+          {% elif p.can_view %}
+            <span class="perm-tag perm-tag-view" title="Can view">{{ label }}</span>
+          {% else %}
+            <span class="perm-tag perm-tag-off">{{ label }}</span>
+          {% endif %}
+          {% endwith %}
+        {% endfor %}
+        {% endwith %}
+        {% if u.can_manage_users %}
+          <span class="perm-tag perm-tag-edit" title="Manages users">Users</span>
+        {% else %}
+          <span class="perm-tag perm-tag-off">Users</span>
+        {% endif %}
+      </div>
+
+      <div class="col-status">
+        {% if u.is_activated %}
+          <span class="status-dot status-active" title="Active"></span>
+        {% else %}
+          <span class="status-dot status-inactive" title="Inactive"></span>
+        {% endif %}
+      </div>
+
+      <div class="col-actions">
+        <a href="{% url 'core:user_edit' agency_slug=agency.slug user_id=u.pk %}" class="btn-action btn-action-edit">
+          <i class="fa-regular fa-pen-to-square"></i> Edit
+        </a>
+        {% if u.pk != request.user.pk %}
+        <form method="post" action="{% url 'core:user_delete' agency_slug=agency.slug user_id=u.pk %}">
+          {% csrf_token %}
+          <button type="button" class="btn-action btn-action-delete"
+                  onclick="showDeleteModal(event, this, '{{ u.get_full_name|default:u.username }}')">
+            <i class="fa-regular fa-trash-can"></i> Delete
+          </button>
+        </form>
+        {% endif %}
+      </div>
+
+    </div>
+    {% empty %}
+    <div class="empty-state">No users yet.</div>
+    {% endfor %}
+  </div>
+
+  <div id="user-empty-search" class="empty-state" style="display:none">No users match your search.</div>
+</div>
+
+<script>
+document.querySelectorAll('.user-avatar[data-color]').forEach(el => {
+  const c = el.dataset.color;
+  el.style.background = c + '22';
+  el.style.color = c;
+});
+function filterUsers(q) {
+  q = q.toLowerCase().trim();
+  let rows = document.querySelectorAll('#user-list .user-row');
+  let visible = 0;
+  rows.forEach(r => {
+    const match = !q || r.dataset.search.includes(q);
+    r.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('user-empty-search').style.display = (visible === 0 && q) ? '' : 'none';
+}
+</script>
+{% endblock %}

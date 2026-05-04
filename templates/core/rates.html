@@ -1,0 +1,528 @@
+{% extends 'base.html' %}
+{% load static viajes_tags %}
+{% block title %}Rates – {{ agency.name }}{% endblock %}
+
+{% block page_content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Rates</div>
+    <div class="page-date">{{ agency.name }}</div>
+  </div>
+</div>
+
+<!-- ── Filters ── -->
+<div class="card" style="margin-bottom:16px;overflow:visible">
+  <div class="card-header" style="flex-wrap:wrap;gap:10px">
+    <span class="card-title">Filter</span>
+    <div class="product-filters">
+      <div class="supplier-filter-wrap">
+        <select id="rates-dest-filter" class="cs-init">
+          <option value="">All destinations</option>
+          {% for d in destinations %}
+          <option value="{{ d.pk }}" {% if selected_dest == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="supplier-filter-wrap">
+        <select id="rates-supplier-filter">
+          <option value="">— Select supplier —</option>
+          {% for s in suppliers %}
+          <option value="{{ s.pk }}" data-dest="{{ s.destination_id }}"
+                  {% if selected_supplier == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="button" class="btn-primary-sm" onclick="applyRatesFilter()">Load rates</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Product list ── -->
+{% if not selected_supplier %}
+<div class="empty-state" style="margin-top:24px">Select a supplier above to view rates.</div>
+{% else %}
+
+{% for product in page %}
+<div class="rate-product-card" id="product-{{ product.pk }}"
+     data-supplier="{{ product.supplier_id }}"
+     data-product-type="{{ product.product_type }}">
+
+  <div class="rate-product-header">
+    <div class="rate-product-info">
+      <span class="rate-product-name">{{ product.name }}</span>
+      <span class="prod-type-pill">{{ product_types_map|get_item:product.product_type|default:product.product_type }}</span>
+      <span class="rate-supplier-label">{{ product.supplier.name }}</span>
+    </div>
+    <button class="btn-primary-sm"
+            onclick="openNewPeriodModal({{ product.pk }}, {{ product.supplier_id }}, '{{ product.product_type }}')">
+      + New period
+    </button>
+  </div>
+
+  {% with periods=product.rate_periods.all %}
+  {% if not periods %}
+  <div class="rate-empty">
+    No rate periods yet —
+    <button class="rate-empty-link"
+            onclick="openNewPeriodModal({{ product.pk }}, {{ product.supplier_id }}, '{{ product.product_type }}')">
+      create the first period
+    </button>
+    to start adding rate lines.
+  </div>
+  {% else %}
+  {% regroup periods by rate_group as period_groups %}
+  {% for grp in period_groups %}
+  <div class="rate-group-block">
+    {% if grp.grouper %}
+    <div class="rate-group-label">{{ grp.grouper.name }}</div>
+    {% endif %}
+
+    {% for period in grp.list %}
+    <div class="rate-period-block">
+      <div class="rate-period-meta">
+        <span class="rate-period-dates">
+          <i class="fa-regular fa-calendar"></i>
+          {{ period.date_from|date:"d M Y" }} – {{ period.date_to|date:"d M Y" }}
+        </span>
+        {% if period.note %}<span class="rate-period-note">{{ period.note }}</span>{% endif %}
+        <div class="rate-period-actions">
+          <button class="btn-action btn-action-edit"
+                  title="Edit period"
+                  onclick="openEditPeriodModal({{ period.pk }}, '{{ period.date_from|date:'Y-m-d' }}', '{{ period.date_to|date:'Y-m-d' }}', {{ period.rate_group_id|default:'null' }}, '{{ period.note|escapejs }}', {{ product.supplier_id }})">
+            <i class="fa-regular fa-pen-to-square"></i>
+          </button>
+          <form method="post" action="{% url 'core:rate_period_delete' agency_slug=agency.slug period_id=period.pk %}" style="display:inline">
+            {% csrf_token %}
+            <input type="hidden" name="dest_id" value="{{ selected_dest }}">
+            <button type="button" class="btn-action btn-action-delete"
+                    onclick="showDeleteModal(event, this, '{{ period.date_from }} – {{ period.date_to }}')">
+              <i class="fa-regular fa-trash-can"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {% if period.lines.all %}
+      <div class="rate-lines-wrap">
+        <table class="rate-lines-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Bases</th>
+              <th>Pricing</th>
+              <th>Cost</th>
+              <th>Rack</th>
+              <th>Tax</th>
+              <th>Comm.</th>
+              <th>Markup</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in period.lines.all %}
+            <tr>
+              <td class="rate-item-name">{{ line.rate_item.name }}</td>
+              <td>
+                <div class="base-pills">
+                  {% for b in line.get_bases %}
+                  <span class="base-pill">{{ b }}</span>
+                  {% endfor %}
+                </div>
+              </td>
+              <td class="rate-meta-txt">{{ line.rate_item.get_pricing_type_display }}</td>
+              <td class="rate-cost">${{ line.cost }}</td>
+              <td>{% if line.rack %}<span class="rate-rack">${{ line.rack }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td class="rate-meta-num">{{ line.rate_item.tax }}%</td>
+              <td class="rate-meta-num">{{ line.rate_item.commission }}%</td>
+              <td class="rate-meta-num">{{ line.rate_item.markup }}%</td>
+              <td>
+                <form method="post" action="{% url 'core:rate_line_delete' agency_slug=agency.slug line_id=line.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="dest_id" value="{{ selected_dest }}">
+                  <button type="button" class="btn-action btn-action-delete"
+                          onclick="showDeleteModal(event, this, '{{ line.rate_item.name }}')">
+                    <i class="fa-regular fa-trash-can"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      <div class="rate-add-line-row">
+        <button class="btn-secondary-sm"
+                onclick="openAddLineModal({{ period.pk }}, '{{ product.product_type }}')">
+          + Add item
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% endif %}
+  {% endwith %}
+
+</div>
+{% empty %}
+<div class="empty-state" style="margin-top:24px">No products found for this supplier.</div>
+{% endfor %}
+
+<!-- ── Pagination ── -->
+{% if page.has_other_pages %}
+<div class="pagination-wrap">
+  {% if page.has_previous %}
+  <a href="?dest={{ selected_dest }}&supplier={{ selected_supplier }}&page={{ page.previous_page_number }}" class="btn-secondary-sm">← Previous</a>
+  {% endif %}
+  <span class="pagination-info">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+  <a href="?dest={{ selected_dest }}&supplier={{ selected_supplier }}&page={{ page.next_page_number }}" class="btn-secondary-sm">Next →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endif %}{# end if selected_supplier #}
+
+
+<!-- ══ New / Edit Period Modal ══════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="period-modal" onclick="closePeriodModal()">
+  <div class="modal-box modal-lg" onclick="event.stopPropagation()">
+    <div class="modal-title" id="period-modal-title">New rate period</div>
+    <form method="post" id="period-form" action="{% url 'core:rate_period_create' agency_slug=agency.slug %}">
+      {% csrf_token %}
+      <input type="hidden" name="product_id" id="period-product-id">
+      <input type="hidden" name="dest_id"    value="{{ selected_dest }}">
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Valid from <span class="req">*</span></label>
+          <input type="date" name="date_from" id="period-date-from" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Valid to <span class="req">*</span></label>
+          <input type="date" name="date_to" id="period-date-to" class="form-input" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Group</label>
+        <div class="rate-group-row">
+          <select name="rate_group" id="period-rate-group" class="form-select">
+            <option value="">— No group —</option>
+          </select>
+          <span class="rate-group-or">or new:</span>
+          <input type="text" name="new_group_name" id="period-new-group" class="form-input" placeholder="Group name…">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Note</label>
+        <input type="text" name="note" id="period-note" class="form-input" placeholder="Optional…">
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-sm" onclick="closePeriodModal()">Cancel</button>
+        <button type="submit" class="btn-primary-sm" id="period-submit-btn">Create period</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- ══ Add Line Modal ═══════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="line-modal" onclick="closeLineModal()">
+  <div class="modal-box modal-lg" onclick="event.stopPropagation()">
+    <div class="modal-title">Add rate item</div>
+    <form method="post" id="line-form">
+      {% csrf_token %}
+      <input type="hidden" name="dest_id" value="{{ selected_dest }}">
+
+      <!-- Search existing -->
+      <div class="form-group">
+        <label class="form-label">Search existing item</label>
+        <div class="rate-item-search-wrap">
+          <input type="text" id="item-search-input" class="form-input" placeholder="Type name to search…" autocomplete="off">
+          <div id="item-search-results" class="rate-item-results" style="display:none"></div>
+        </div>
+        <input type="hidden" name="rate_item_id" id="rate-item-id-field">
+        <div id="item-selected-badge" class="rate-item-badge" style="display:none">
+          <span id="item-selected-name"></span>
+          <button type="button" class="rate-item-badge-clear" onclick="clearSelectedItem()">×</button>
+        </div>
+      </div>
+
+      <div class="rate-item-divider">— or create new item —</div>
+
+      <div id="new-item-fields">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Item name</label>
+            <input type="text" name="new_item_name" id="new-item-name" class="form-input" placeholder="e.g. Room only, Breakfast…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select name="status" id="item-status" class="form-select">
+              {% for val, label in rate_statuses %}
+              <option value="{{ val }}" {% if val == 'ACTIVE' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label">Tax %</label>
+            <input type="number" name="tax" id="item-tax" class="form-input" value="0" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Commission %</label>
+            <input type="number" name="commission" id="item-commission" class="form-input" value="0" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Markup %</label>
+            <input type="number" name="markup" id="item-markup" class="form-input" value="0" min="0" step="0.01">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Pricing type</label>
+            <select name="pricing_type" id="item-pricing-type" class="form-select">
+              {% for val, label in pricing_types %}
+              <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Note</label>
+            <input type="text" name="item_note" id="item-note" class="form-input" placeholder="Optional…">
+          </div>
+        </div>
+      </div>
+
+      <!-- Bases -->
+      <div class="form-group">
+        <label class="form-label">Applies to bases <span class="req">*</span></label>
+        <div class="dept-check-group" id="line-bases-group"></div>
+      </div>
+
+      <!-- Cost + Rack -->
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Cost <span class="req">*</span></label>
+          <input type="number" name="cost" id="line-cost" class="form-input" min="0" step="0.01" placeholder="0.00">
+        </div>
+        <div class="form-group" id="rack-field-group" style="display:none">
+          <label class="form-label">RACK <span class="form-label-hint">reference rate</span></label>
+          <input type="number" name="rack" id="line-rack" class="form-input" min="0" step="0.01" placeholder="Optional">
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-sm" onclick="closeLineModal()">Cancel</button>
+        <button type="submit" class="btn-primary-sm">Add item</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<script>
+const RATE_GROUPS    = {{ rate_groups_json|safe }};
+const ROOM_TYPES_JS  = {{ room_types_json|safe }};
+const PAX_BASES_JS   = {{ pax_bases_json|safe }};
+const ITEM_SEARCH_URL = "{% url 'core:rate_item_search' agency_slug=agency.slug %}";
+const PERIOD_CREATE_URL = "{% url 'core:rate_period_create' agency_slug=agency.slug %}";
+const PERIOD_EDIT_BASE  = "{% url 'core:rate_period_edit' agency_slug=agency.slug period_id=0 %}";
+const LINE_CREATE_BASE  = "{% url 'core:rate_line_create' agency_slug=agency.slug period_id=0 %}";
+
+// ── Destination → Supplier filter (same pattern as products list) ─────────
+window.addEventListener('load', function () {
+  const destSel     = document.getElementById('rates-dest-filter');
+  const supplierSel = document.getElementById('rates-supplier-filter');
+  if (!destSel || !supplierSel) return;
+
+  function filterSuppliers(destId) {
+    const wrap = supplierSel.closest('.cs-wrap') || supplierSel;
+    const opts = wrap.querySelectorAll('.cs-opt');
+    if (opts.length) {
+      opts.forEach(o => {
+        const show = !destId || !o.dataset.dest || o.dataset.dest === destId;
+        o.style.display = show ? '' : 'none';
+      });
+    } else {
+      // native select fallback
+      Array.from(supplierSel.options).forEach(o => {
+        o.hidden = !!(destId && o.dataset.dest && o.dataset.dest !== destId);
+      });
+    }
+  }
+
+  // Pre-select dest from active supplier
+  if (supplierSel.value) {
+    const selOpt = supplierSel.querySelector('option[value="' + supplierSel.value + '"]');
+    if (selOpt && selOpt.dataset.dest && destSel) {
+      destSel.value = selOpt.dataset.dest;
+      destSel.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+  }
+
+  destSel.addEventListener('change', () => filterSuppliers(destSel.value));
+  filterSuppliers(destSel.value);
+
+  // Fire page reload when supplier changes (covers native select + cs-init dispatch)
+  if (supplierSel) {
+    supplierSel.addEventListener('change', applyRatesFilter);
+  }
+});
+
+function applyRatesFilter() {
+  const dest     = document.getElementById('rates-dest-filter').value;
+  const supplier = document.getElementById('rates-supplier-filter').value;
+  const url      = new URL(window.location.href);
+  if (dest)     url.searchParams.set('dest', dest);
+  else          url.searchParams.delete('dest');
+  if (supplier) url.searchParams.set('supplier', supplier);
+  else          url.searchParams.delete('supplier');
+  url.searchParams.delete('page');
+  window.location.href = url.toString();
+}
+
+// ── Period Modal ─────────────────────────────────────────────────────────
+function _populateGroups(supplierId) {
+  const sel    = document.getElementById('period-rate-group');
+  const groups = RATE_GROUPS[String(supplierId)] || [];
+  sel.innerHTML = '<option value="">— No group —</option>';
+  groups.forEach(g => {
+    const opt = document.createElement('option');
+    opt.value = g.id; opt.textContent = g.name;
+    sel.appendChild(opt);
+  });
+}
+
+function openNewPeriodModal(productId, supplierId) {
+  document.getElementById('period-modal-title').textContent = 'New rate period';
+  document.getElementById('period-form').action = PERIOD_CREATE_URL;
+  document.getElementById('period-product-id').value = productId;
+  document.getElementById('period-date-from').value  = '';
+  document.getElementById('period-date-to').value    = '';
+  document.getElementById('period-note').value       = '';
+  document.getElementById('period-new-group').value  = '';
+  document.getElementById('period-submit-btn').textContent = 'Create period';
+  _populateGroups(supplierId);
+  document.getElementById('period-modal').classList.add('open');
+}
+
+function openEditPeriodModal(periodId, dateFrom, dateTo, groupId, note, supplierId) {
+  document.getElementById('period-modal-title').textContent = 'Edit rate period';
+  document.getElementById('period-form').action = PERIOD_EDIT_BASE.replace('/0/', '/' + periodId + '/');
+  document.getElementById('period-product-id').value = '';
+  document.getElementById('period-date-from').value  = dateFrom;
+  document.getElementById('period-date-to').value    = dateTo;
+  document.getElementById('period-note').value       = note || '';
+  document.getElementById('period-new-group').value  = '';
+  document.getElementById('period-submit-btn').textContent = 'Save changes';
+  _populateGroups(supplierId);
+  if (groupId) document.getElementById('period-rate-group').value = groupId;
+  document.getElementById('period-modal').classList.add('open');
+}
+
+function closePeriodModal() {
+  document.getElementById('period-modal').classList.remove('open');
+}
+
+// ── Line Modal ───────────────────────────────────────────────────────────
+function openAddLineModal(periodId, productType) {
+  // Set action
+  document.getElementById('line-form').action = LINE_CREATE_BASE.replace('/0/', '/' + periodId + '/');
+
+  // Reset
+  document.getElementById('item-search-input').value  = '';
+  document.getElementById('item-search-results').style.display = 'none';
+  document.getElementById('rate-item-id-field').value = '';
+  document.getElementById('item-selected-badge').style.display = 'none';
+  document.getElementById('new-item-name').value       = '';
+  document.getElementById('item-tax').value            = '0';
+  document.getElementById('item-commission').value     = '0';
+  document.getElementById('item-markup').value         = '0';
+  document.getElementById('item-note').value           = '';
+  document.getElementById('line-cost').value           = '';
+  document.getElementById('line-rack').value           = '';
+
+  // Bases
+  const basesGroup = document.getElementById('line-bases-group');
+  basesGroup.innerHTML = '';
+  const bases = productType === 'HOTEL' ? ROOM_TYPES_JS : PAX_BASES_JS;
+  bases.forEach(([val, label]) => {
+    const lbl = document.createElement('label');
+    lbl.className = 'dept-check-label';
+    lbl.innerHTML = `<input type="checkbox" name="bases" value="${val}"><span class="dept-check-pill">${label}</span>`;
+    basesGroup.appendChild(lbl);
+  });
+
+  // RACK field only for hotels
+  document.getElementById('rack-field-group').style.display = productType === 'HOTEL' ? '' : 'none';
+
+  document.getElementById('line-modal').classList.add('open');
+}
+
+function closeLineModal() {
+  document.getElementById('line-modal').classList.remove('open');
+}
+
+// ── Item search ──────────────────────────────────────────────────────────
+let _searchTimer = null;
+document.getElementById('item-search-input').addEventListener('input', function () {
+  clearTimeout(_searchTimer);
+  const q = this.value.trim();
+  const results = document.getElementById('item-search-results');
+  if (!q) { results.style.display = 'none'; return; }
+  _searchTimer = setTimeout(() => {
+    fetch(ITEM_SEARCH_URL + '?q=' + encodeURIComponent(q))
+      .then(r => r.json())
+      .then(data => {
+        results.innerHTML = '';
+        if (!data.items.length) {
+          results.innerHTML = '<div class="rate-item-result-empty">No items found</div>';
+        } else {
+          data.items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'rate-item-result';
+            div.innerHTML = `<strong>${item.name}</strong> <span class="rate-item-result-meta">${item.pricing_type === 'PAX' ? '/pax' : '/group'} · Tax ${item.tax}% · Comm ${item.commission}% · Mkp ${item.markup}%</span>`;
+            div.addEventListener('mousedown', e => { e.preventDefault(); selectItem(item); });
+            results.appendChild(div);
+          });
+        }
+        results.style.display = '';
+      });
+  }, 280);
+});
+
+function selectItem(item) {
+  document.getElementById('rate-item-id-field').value = item.id;
+  document.getElementById('item-search-input').value  = '';
+  document.getElementById('item-search-results').style.display = 'none';
+  document.getElementById('item-selected-name').textContent = item.name;
+  document.getElementById('item-selected-badge').style.display = '';
+  // Pre-fill fields for reference
+  document.getElementById('new-item-name').value   = item.name;
+  document.getElementById('item-tax').value        = item.tax;
+  document.getElementById('item-commission').value = item.commission;
+  document.getElementById('item-markup').value     = item.markup;
+  document.getElementById('item-note').value       = item.note;
+}
+
+function clearSelectedItem() {
+  document.getElementById('rate-item-id-field').value = '';
+  document.getElementById('item-selected-badge').style.display = 'none';
+  document.getElementById('new-item-name').value = '';
+}
+
+// Escape closes modals
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closePeriodModal();
+  closeLineModal();
+});
+</script>
+{% endblock %}
